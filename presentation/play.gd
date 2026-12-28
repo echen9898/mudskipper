@@ -23,6 +23,7 @@ const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
 const CardsHud := preload("res://presentation/cards_hud.gd")
 const Daylight := preload("res://presentation/daylight.gd")
+const Launch := preload("res://presentation/launch.gd")
 const NightLights := preload("res://presentation/night_lights.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
 const Setup := preload("res://core/setup.gd")
@@ -85,6 +86,9 @@ var _dragging := false
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("2f6383"))
 	var args := OS.get_cmdline_user_args()
+	if not Launch.args.is_empty():  # started from the menus
+		args = Launch.args
+		Launch.args = PackedStringArray()
 	var players := 4
 	var game_no := randi() % 100000
 	var start_round := 1
