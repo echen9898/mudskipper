@@ -3,14 +3,131 @@ extends RefCounted
 ## chosen on the setup screen is kept in user://setup.json and handed to the
 ## play scene as its command-line style arguments; a saved game is
 ## user://save.json (presentation/play.gd writes and reads it).
+##
+## It also keeps the slow work off the buttons (context section 39, B3):
+## boards are built once per run, in the background where it can (a map takes
+## about 4 s to generate), and a game's bot build is left to stop on its own
+## thread when the player leaves the game instead of being waited out.
 
 const SETUP_FILE := "user://setup.json"
 const SAVE_FILE := "user://save.json"
+const Solver := preload("res://core/solver.gd")
+const Route := preload("res://core/route.gd")
+const ChartView := preload("res://presentation/chart_view.gd")
 const DEFAULT := {"setup": "standard", "players": 4, "humans": 1, "map": "", "game": -1}
 
 ## Arguments play.gd reads instead of the command line when set (cleared once
 ## read).
 static var args: PackedStringArray = []
+# boards by map and voyage ("map|voyage"); nothing changes a board once
+# Voyage.setup has laid the course over it, so the menus and games share them.
+# A static cache: it lives as long as the program, which is the point
+static var _boards := {}
+static var _lock := Mutex.new()
+static var _builder: Thread  # building boards in the background, or null
+static var _retired: Array[Thread] = []  # bot builds told to stop, not yet joined
+
+
+## The cache key of setup s's board.
+static func board_key(s: RefCounted) -> String:
+	return "%s|%s" % [s.names.map, s.names.voyage]
+
+
+## Setup s's board if it has been built, else null (never waits).
+static func cached_board(s: RefCounted) -> RefCounted:
+	_lock.lock()
+	var b: RefCounted = _boards.get(board_key(s))
+	_lock.unlock()
+	return b
+
+
+## Setup s's board: from the cache, else from the background build (waited
+## for), else built now. Null if no fair board was found.
+static func board_for(s: RefCounted) -> RefCounted:
+	var b := cached_board(s)
+	if b == null and _builder != null:
+		_builder.wait_to_finish()
+		_builder = null
+		b = cached_board(s)
+	if b == null:
+		b = s.board()
+		_keep(s, b)
+	return b
+
+
+## Starts building the boards of setups (loaded without error) not yet built,
+## on a background thread; does nothing while an earlier build runs.
+static func prefetch(setups: Array) -> void:
+	if _builder != null:
+		if _builder.is_alive():
+			return
+		_builder.wait_to_finish()
+		_builder = null
+	var todo := []
+	var keys := {}
+	for s: RefCounted in setups:
+		if s.error == "" and cached_board(s) == null and not keys.has(board_key(s)):
+			keys[board_key(s)] = true
+			todo.append(s)
+	if todo.is_empty():
+		return
+	_builder = Thread.new()
+	_builder.start(func() -> void:
+		for s: RefCounted in todo:
+			_keep(s, s.board()))
+
+
+## Caches board b for setup s, with its chart route line (ChartView).
+static func _keep(s: RefCounted, b: RefCounted) -> void:
+	if b == null:
+		return
+	b.set_meta(ChartView.ROUTE_META, Route.line(b))
+	_lock.lock()
+	_boards[board_key(s)] = b
+	_lock.unlock()
+
+
+## Takes a game's bot-building thread when the game closes: the build is told
+## to stop (Solver.stop) and joined later by reap(), so leaving a game doesn't
+## wait for the solver to reach a stopping point.
+static func retire(t: Thread) -> void:
+	if not t.is_alive():
+		t.wait_to_finish()  # done already: nothing to stop
+		return
+	Solver.stop = true
+	_retired.append(t)
+
+
+## True while a retired bot build is still stopping (call reap first).
+static func stopping() -> bool:
+	return not _retired.is_empty()
+
+
+## Waits for every background thread (board builds, retired bot builds):
+## at quit.
+static func join_all() -> void:
+	if _builder != null:
+		_builder.wait_to_finish()
+		_builder = null
+	reap(true)
+
+
+## Quits at once as far as the player sees: the window minimizes while
+## background work stops.
+static func quit(tree: SceneTree) -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
+	tree.quit()
+
+
+## Joins the retired bot builds that have stopped (all of them, waiting, if
+## wait); once none is left, new builds may run again (Solver.stop off).
+static func reap(wait: bool) -> void:
+	for t: Thread in _retired.duplicate():
+		if wait or not t.is_alive():
+			t.wait_to_finish()
+			_retired.erase(t)
+	if _retired.is_empty():
+		Solver.stop = false
 
 
 ## The last setup chosen (DEFAULT keys), or DEFAULT.

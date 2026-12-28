@@ -123,3 +123,14 @@ func test_clock_counts_to_dark_and_dawn() -> void:
 	g.cfg.day_rounds = 0
 	g.cfg.night_rounds = 0
 	check(Play.clock(g) == ["", 0], "no night rule: no clock")
+
+
+func test_boards_are_built_once_per_run() -> void:
+	var Launch := preload("res://presentation/launch.gd")
+	var Setup := preload("res://core/setup.gd")
+	var a: RefCounted = Launch.board_for(Setup.named("standard"))
+	var b: RefCounted = Launch.board_for(Setup.named("standard"))
+	check(a != null and a == b, "the second call reuses the first board")
+	check(a.has_meta(preload("res://presentation/chart_view.gd").ROUTE_META), "with its chart route worked out")
+	Launch.prefetch([Setup.named("standard")])  # cached: starts no thread
+	Launch.join_all()

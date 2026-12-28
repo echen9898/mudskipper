@@ -34,3 +34,4 @@ textures/canvas_textures/default_texture_filter=0
 [autoload]
 
 ScreenFit="*res://presentation/screen_fit.gd"
+ExitGuard="*res://presentation/exit_guard.gd"

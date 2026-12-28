@@ -35,7 +35,6 @@ const ChartView := preload("res://presentation/chart_view.gd")
 const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
 const Bot := preload("res://core/bot.gd")
-const Solver := preload("res://core/solver.gd")
 const Bots := preload("res://core/bots.gd")
 const Rules := preload("res://core/rules.gd")
 const SmoothZoom := preload("res://presentation/smooth_zoom.gd")
@@ -56,6 +55,7 @@ var _board: RefCounted
 var _game: RefCounted
 var _bot: RefCounted  # null until _bot_thread has built it
 var _bot_thread := Thread.new()
+var _make_bot := Callable()  # builds the bot; started on _bot_thread by _start_bot
 var _humans := 1
 var _view := BoardView.new()
 var _chart := ChartView.new()
@@ -133,7 +133,7 @@ func _ready() -> void:
 	if players < 1 or players > BoardView.LOOKS.size() or _humans < 0 or _humans > players:
 		_hud.text = "need 1 to %d players and 0 to that many humans" % BoardView.LOOKS.size()
 		return
-	_board = setup.board()
+	_board = Launch.board_for(setup)  # built once per run (section 39, B3)
 	setup.rules.seed_value = game_no
 	_game = Game.new(_board, setup.rules, players)
 	_game.round_no = start_round  # --round: frame checks at dusk or night
@@ -143,11 +143,11 @@ func _ready() -> void:
 	# Built off the main thread: the solver takes about 80 s on circuit_1, and
 	# the board should draw meanwhile (it only reads the board)
 	var board: RefCounted = _board
-	var make_bot := func() -> RefCounted:
+	_make_bot = func() -> RefCounted:
 		var bot: RefCounted = Bots.make(board, setup.rules, 1)
 		bot.rng.seed = game_no
 		return bot
-	_bot_thread.start(make_bot)
+	_start_bot()
 	_title = "%s, game %d, %d players (%d human)" % [setup.describe(), game_no, players, _humans]
 	add_child(_view)
 	_view.add_child(_lamps)  # boat positions are in the view's space
@@ -185,11 +185,18 @@ func _ready() -> void:
 	_cam.position = _boat_px(_cam_seat)
 
 
+## Starts building the bot, unless a game left a moment ago is still stopping
+## its build (they share Solver.stop): then _process tries again next frame,
+## and the screen doesn't wait (section 39, B3).
+func _start_bot() -> void:
+	Launch.reap(false)
+	if not Launch.stopping():
+		_bot_thread.start(_make_bot)
+
+
 func _exit_tree() -> void:
 	if _bot_thread.is_started():
-		Solver.stop = true  # don't wait out a build (about 80 s on circuit_1)
-		_bot_thread.wait_to_finish()
-		Solver.stop = false
+		Launch.retire(_bot_thread)  # it stops on its own; leaving doesn't wait (section 39, B3)
 
 
 func _process(delta: float) -> void:
@@ -197,6 +204,9 @@ func _process(delta: float) -> void:
 		return
 	if _bot == null and _bot_thread.is_started() and not _bot_thread.is_alive():
 		_bot = _bot_thread.wait_to_finish()
+		_make_bot = Callable()
+	if _make_bot.is_valid() and not _bot_thread.is_started():
+		_start_bot()
 	if _hop_u >= 1.0:
 		_zoom_lo = maxf(ZOOMS.x, SeaFrame.min_zoom(get_viewport_rect().size, SeaFrame.bounds(_frame.board_px)))
 		_zoom.step(delta, SmoothZoom.screen_scale(self), _zoom_lo, ZOOMS.y)

@@ -3,7 +3,10 @@ extends Node2D
 ## letters over the islands and the moving sea (standard_1's baked map, a
 ## camera drifting slowly over it), and three buttons: Setup game, Start game,
 ## Quit (plus Continue when a saved game exists, item 17). Start game plays
-## the last setup (presentation/launch.gd).
+## the last setup (presentation/launch.gd). The buttons show at once; the
+## backdrop's board is built in the background the first time (Launch caches
+## it, with the last setup's, so Start game needn't build it either) and
+## fades in when ready.
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
@@ -14,26 +17,20 @@ const Launch := preload("res://presentation/launch.gd")
 const Clouds := preload("res://presentation/clouds.gd")
 
 var _pack := PackLoader.new()
-var _view := BoardView.new()
+var _view: Node2D  # the backdrop, made once its board is ready
 var _cam := Camera2D.new()
 var _centre := Vector2.ZERO
 var _span := Vector2.ZERO
 var _t := 0.0
+var _setup: RefCounted = Setup.named("standard")  # the backdrop's map; null once shown
 
 
 func _ready() -> void:
-	var setup: RefCounted = Setup.named("standard")
-	if setup.error == "" and _pack.load_pack().is_empty():
-		var board: RefCounted = setup.board()
-		add_child(_view)
-		if _view.load_board(board, _pack, setup.names.map) == "":
-			_span = Vector2(board.width, board.height) * BoardView.BLOCK
-			_centre = _span * 0.5
-			var sky := Clouds.new()
-			_view.add_child(sky)
-			sky.setup(_span, 3)
-			sky.set_wind(6)  # from the west
-			_view.get("_baked").overlay.visible = false  # no tents, anchors or start line behind the menu
+	RenderingServer.set_default_clear_color(Color("2f6383"))  # the sea, until the backdrop fades in
+	if _setup.error == "":
+		Launch.prefetch([_setup, Setup.named(str(Launch.load_setup().setup))])
+	else:
+		_setup = null
 	_cam.zoom = Vector2.ONE * 1.25
 	add_child(_cam)
 	var ui := CanvasLayer.new()
@@ -61,7 +58,7 @@ func _ready() -> void:
 		buttons.append(["Continue", Color("8fcf5a"), func() -> void: Launch.continue_saved(get_tree())])
 	buttons.append(["Setup game", Color("4fb8c9"), func() -> void: get_tree().change_scene_to_file("res://presentation/setup_screen.tscn")])
 	buttons.append(["Start game", Color("f2b33d"), func() -> void: Launch.start(get_tree())])
-	buttons.append(["Quit", Color("e8634f"), func() -> void: get_tree().quit()])
+	buttons.append(["Quit", Color("e8634f"), func() -> void: Launch.quit(get_tree())])
 	for b: Array in buttons:
 		var btn := PixelButton.new()
 		btn.text = b[0]
@@ -71,7 +68,33 @@ func _ready() -> void:
 		col.add_child(btn)
 
 
+## Shows board (setup's) behind the menu, fading in.
+func _show_backdrop(setup: RefCounted, board: RefCounted) -> void:
+	if not _pack.load_pack().is_empty():
+		return
+	_view = BoardView.new()
+	add_child(_view)
+	move_child(_view, 0)  # under the camera and the menu
+	if _view.load_board(board, _pack, setup.names.map) != "":
+		return
+	_span = Vector2(board.width, board.height) * BoardView.BLOCK
+	_centre = _span * 0.5
+	var sky := Clouds.new()
+	_view.add_child(sky)
+	sky.setup(_span, 3)
+	sky.set_wind(6)  # from the west
+	_view.get("_baked").overlay.visible = false  # no tents, anchors or start line behind the menu
+	_view.modulate.a = 0.0
+	create_tween().tween_property(_view, "modulate:a", 1.0, 0.6)
+
+
 func _process(delta: float) -> void:
+	Launch.reap(false)  # join a game's stopped bot build, if any
+	if _setup != null:
+		var board := Launch.cached_board(_setup)
+		if board != null:
+			_show_backdrop(_setup, board)
+			_setup = null
 	_t += delta
 	# a slow figure-of-eight drift over the middle of the map
 	_cam.position = _centre + Vector2(sin(_t * 0.05), sin(_t * 0.1) * 0.5) * _span * 0.25

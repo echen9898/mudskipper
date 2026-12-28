@@ -6,6 +6,7 @@ extends Node2D
 
 const PixelButton := preload("res://presentation/ui/pixel_button.gd")
 const Launch := preload("res://presentation/launch.gd")
+const Setup := preload("res://core/setup.gd")
 const INK := Color("fff6dc")
 
 var _s := Launch.load_setup()
@@ -88,6 +89,7 @@ func _refresh() -> void:
 	_labels.people.text = "%d (bots: %d)" % [int(_s.humans), int(_s.players) - int(_s.humans)]
 	_labels.setup.text = str(_s.setup)
 	_labels.seed.text = "random" if int(_s.game) < 0 else "%d" % int(_s.game)
+	Launch.prefetch([Setup.named(str(_s.setup))])  # so Start game needn't build the map (section 39, B3)
 
 
 func _back() -> void:

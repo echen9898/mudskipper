@@ -26,11 +26,15 @@ const DONE := Color(0.5, 0.5, 0.5, 0.8)  # a mark the boat to move has rounded
 ## 1 near-right, 2 far-right, 3 far-left (the same walk as art/terrain/slab)
 const UNIT: Array[Vector2] = [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]
 
+const ROUTE_META := "route_line"  # a board's Route.line, if worked out already
+
 var board: RefCounted:
 	set(b):
 		board = b
 		_depth = _water_depth()
-		_route = Route.line(b)
+		# presentation/launch.gd works the line out with the board, off the
+		# main thread (about 0.5 s)
+		_route = b.get_meta(ROUTE_META) if b.has_meta(ROUTE_META) else Route.line(b)
 var wind := -1  # a Rules.DIRS index the wind blows from, -1 to hide the rose
 var look := Rect2()  # blocks the close view shows, outlined if not empty
 ## boats to draw: each [block position (Vector2), colour (Color)]
