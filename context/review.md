@@ -43,3 +43,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 ## Item 7: no scrolling event text in play
 - **What:** the white event log at the bottom left of `play.tscn` is hidden; `--debug` (after `--`) shows it again. The replay viewer keeps its log.
 - **Judge:** nothing to judge; the top-left HUD text stays until item 8's cards panel replaces it.
+
+## Item 8: cards HUD
+- **What:** `presentation/cards_hud.gd`: a pixel-framed panel per boat along the bottom (seat colour bar, wind cards as little blue cards, spinnakers as yellow sails, held Sailors' Luck cards as labelled mini cards, leg, and a status word: camped with points, resting, lobster pot, ripped sail, spinnaker up, finished). The boat to move has its panel raised and lighter. In hot seat (2+ people) a person's held cards show face down (?) to the others. The per-player text lines at the top are gone; the round line now says the time of day under the night rule ("day, 3 to dark (dusk: camp now)" / "NIGHT, 5 to dawn").
+- **See it:** `godot --path . res://presentation/play.tscn -- --setup=v4 --players=4 --humans=1`.
+- **Calls made alone:** layout, colours, short card labels (TOW, FOG, OAR, +1, MOON, NE); Godot's fallback font (a pixel font is a later polish item).
+- **Judge:** the look; whether hidden hands in hot seat is the rule you want.

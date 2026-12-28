@@ -18,6 +18,7 @@ extends Node2D
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
+const CardsHud := preload("res://presentation/cards_hud.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
 const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
@@ -47,6 +48,7 @@ var _humans := 1
 var _view := BoardView.new()
 var _chart := ChartView.new()
 var _hud := Label.new()
+var _cards := CardsHud.new()  # the players' hands, bottom of the screen
 var _log := _hidden_label()  # the event log: hidden unless --debug (context section 36)
 var _wind := Node2D.new()
 var _title := ""
@@ -467,30 +469,8 @@ func _fill_hud() -> void:
 	else:
 		prompt = "P%d (bot) is sailing" % (i + 1)
 	var wind := Rules.NAMES[g.wind] if _spend == 0 else "%s, turned to %s" % [Rules.NAMES[g.wind], Rules.NAMES[(g.wind + _spend) % 8]]
-	lines.append("round %d   wind from %s   %s" % [g.round_no, wind, prompt])
-	var legs: int = _board.shown_leg(_board.legs.size())
-	for j in g.players.size():
-		var p: RefCounted = g.players[j]
-		var ups := PackedStringArray()
-		for k in range(1, POINTS.size()):
-			if p.bonus[k] > 0:
-				ups.append(POINTS[k])
-		var status := ""
-		var by := _blanketer(j)
-		if by >= 0:
-			status = "blanketed by P%d" % (by + 1)
-		for k in g.players.size():
-			if _blanketer(k) == j:
-				status += "  blanketing P%d" % (k + 1)
-		if p.spinnaker_up:
-			status += "  spinnaker up"
-		if p.place > 0:
-			status = "FINISHED %d" % p.place
-		elif p.site >= 0:
-			status += "  camped"
-		elif p.skip > 0:
-			status += "  lobster pot, %d to go" % p.skip
-		lines.append("%sP%d %s  leg %d/%d  wind cards %2d  spinnakers %d  upgrades [%s]  hand %s  %s" % [">" if j == i else " ", j + 1, "you" if j < _humans else "bot", mini(_board.shown_leg(p.leg) + 1, legs), legs, p.wind_cards, p.spinnakers, ", ".join(ups), p.hand, status])
+	lines.append("round %d%s   wind from %s   %s" % [g.round_no, _daylight(g), wind, prompt])
+	_cards.show_game(g, _humans, _board.shown_leg(_board.legs.size()), BoardView.SEAT_COLOURS)
 	_hud.text = "\n".join(lines)
 	_log.text = "\n".join(g.events.slice(-8))
 	_log.reset_size()
@@ -517,6 +497,17 @@ func _choices() -> String:
 	return "   ".join(out)
 
 
+## The time of day for the round line under the night rule, else "".
+static func _daylight(g: RefCounted) -> String:
+	if not g.night_on():
+		return ""
+	var cycle: int = g.cfg.day_rounds + g.cfg.night_rounds
+	if g.is_night():
+		return "   NIGHT, %d to dawn" % (cycle - (g.round_no - 1) % cycle)
+	var dark: int = g.rounds_to_dark()
+	return "   day, %d to dark%s" % [dark, " (dusk: camp now)" if dark <= g.cfg.dusk else ""]
+
+
 static func _hidden_label() -> Label:
 	var l := Label.new()
 	l.visible = false
@@ -533,5 +524,8 @@ func _build_hud() -> void:
 		l.add_theme_constant_override("outline_size", 4)
 		l.add_theme_font_size_override("font_size", 11)
 	_hud.position = Vector2(6, 4)
+	_cards.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_cards)
 	layer.add_child(_wind)
 	_wind.draw.connect(func() -> void: if _game != null: BoardView.draw_wind(_wind, Vector2(get_viewport_rect().size.x - 34, 34), (_game.wind + _spend) % 8, Rules.DIRS))
