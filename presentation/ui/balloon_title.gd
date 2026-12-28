@@ -5,17 +5,8 @@ extends Control
 ## body, a light shine on the upper cells), so strokes swell and round off.
 ## Letters bob gently, out of step, like balloons on strings.
 
-const GLYPHS := {
-	"M": ["#...#", "##.##", "#.#.#", "#.#.#", "#...#", "#...#", "#...#"],
-	"U": ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
-	"D": ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
-	"S": [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
-	"K": ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
-	"I": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"],
-	"P": ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
-	"E": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
-	"R": ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
-}
+const PixelFont := preload("res://presentation/ui/pixel_font.gd")
+const GLYPHS := PixelFont.GLYPHS  # the shared 5x7 letters
 ## body colours, letter by letter (cycled): sunny balloon colours
 const COLOURS: Array[Color] = [Color("f2b33d"), Color("e8634f"), Color("4fb8c9"), Color("8fcf5a"), Color("f28fb0"), Color("f2d45a")]
 const OUTLINE := Color("2a1b2e")

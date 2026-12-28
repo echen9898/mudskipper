@@ -109,3 +109,17 @@ func test_finished_boats_take_beach_slots_in_order() -> void:
 	var f: Array = v.finish_glide(ps, 2, Vector2i(6, 6), 0.75)
 	check(f[0] == Vector2(7, 7) and f[1] == Vector2(3, 0) and is_equal_approx(f[2], 0.5), "second half of the finishing turn: square to slot: %s" % [f])
 	v.free()
+
+
+func test_clock_counts_to_dark_and_dawn() -> void:
+	var Night := preload("res://tests/test_night.gd")
+	var Game := preload("res://core/game.gd")
+	var g: RefCounted = Game.new(preload("res://tests/test_game.gd").new()._board(["S" + ".".repeat(39)]), Night.new()._cfg(), 1)
+	var seen: Array = []
+	for r in range(1, 7):  # 2 day rounds (the last is dusk), 3 night rounds
+		g.round_no = r
+		seen.append(Play.clock(g))
+	check(seen == [["day", 2], ["dusk", 1], ["night", 3], ["night", 2], ["night", 1], ["day", 2]], "day, dusk, night, day: %s" % [seen])
+	g.cfg.day_rounds = 0
+	g.cfg.night_rounds = 0
+	check(Play.clock(g) == ["", 0], "no night rule: no clock")

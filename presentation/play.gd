@@ -16,7 +16,8 @@ extends Node2D
 ## (default 4), --humans=M (default 1; seats 1 to M), --game=K (shuffle and
 ## bot seed; default random), and --aim=DX,DY (fix the mouse at this offset
 ## from the boat to move, in blocks, for frame checks), --chart (open on the
-## chart), --debug (show the scrolling event log, bottom left), --round=N
+## chart), --debug (show the setup line and the scrolling event log, bottom
+## left), --round=N
 ## (start at round N, for frame checks of dusk and night).
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
@@ -25,6 +26,7 @@ const CardsHud := preload("res://presentation/cards_hud.gd")
 const Daylight := preload("res://presentation/daylight.gd")
 const Launch := preload("res://presentation/launch.gd")
 const PixelButton := preload("res://presentation/ui/pixel_button.gd")
+const RoundCounters := preload("res://presentation/ui/round_counters.gd")
 const NightLights := preload("res://presentation/night_lights.gd")
 const Clouds := preload("res://presentation/clouds.gd")
 const Wakes := preload("res://presentation/wakes.gd")
@@ -57,7 +59,8 @@ var _bot_thread := Thread.new()
 var _humans := 1
 var _view := BoardView.new()
 var _chart := ChartView.new()
-var _hud := Label.new()
+var _hud := Label.new()  # the prompt line over the cards HUD (and load errors)
+var _counters := RoundCounters.new()  # top left: the round, rounds to dark or dawn
 var _lights_ashore := Lighthouses.new()  # lighthouses on headlands
 var _wakes := Wakes.new()  # foam under gliding boats
 var _clouds := Clouds.new()  # drifting with the wind
@@ -537,7 +540,6 @@ func _blanketer(i: int) -> int:
 func _fill_hud() -> void:
 	var g: RefCounted = _game
 	var lines := PackedStringArray()
-	lines.append(_title)
 	if _bot == null:
 		lines.append("the bots are planning their routes...")
 	var i: int = g.current
@@ -551,10 +553,12 @@ func _fill_hud() -> void:
 	else:
 		prompt = "P%d (bot) is sailing" % (i + 1)
 	var wind := Rules.NAMES[g.wind] if _spend == 0 else "%s, turned to %s" % [Rules.NAMES[g.wind], Rules.NAMES[(g.wind + _spend) % 8]]
-	lines.append("round %d%s   wind from %s   %s" % [g.round_no, _daylight(g), wind, prompt])
+	lines.append("wind from %s   %s" % [wind, prompt])
+	var c := clock(g)
+	_counters.show_clock(g.round_no, c[0], c[1])
 	_cards.show_game(g, _humans, _board.shown_leg(_board.legs.size()), BoardView.SEAT_COLOURS)
 	_hud.text = "\n".join(lines)
-	_log.text = "\n".join(g.events.slice(-8))
+	_log.text = "\n".join(PackedStringArray([_title] + Array(g.events.slice(-8))))
 	_log.reset_size()
 	_log.position = Vector2(6, get_viewport_rect().size.y - _log.size.y - 4)
 
@@ -584,15 +588,18 @@ func _choices() -> String:
 	return "   ".join(out)
 
 
-## The time of day for the round line under the night rule, else "".
-static func _daylight(g: RefCounted) -> String:
+## The time of day for the counters: [phase, rounds left], phase "" without
+## the night rule (rounds left 0), else "night" (left: rounds to dawn), "dusk"
+## (the last cfg.dusk day rounds, camping open) or "day" (left: rounds to
+## dark).
+static func clock(g: RefCounted) -> Array:
 	if not g.night_on():
-		return ""
+		return ["", 0]
 	var cycle: int = g.cfg.day_rounds + g.cfg.night_rounds
 	if g.is_night():
-		return "   NIGHT, %d to dawn" % (cycle - (g.round_no - 1) % cycle)
+		return ["night", cycle - (g.round_no - 1) % cycle]
 	var dark: int = g.rounds_to_dark()
-	return "   day, %d to dark%s" % [dark, " (dusk: camp now)" if dark <= g.cfg.dusk else ""]
+	return ["dusk" if dark <= g.cfg.dusk else "day", dark]
 
 
 ## The pause menu (Esc): a dim screen with Resume, Save and Main menu.
@@ -651,7 +658,17 @@ func _build_hud() -> void:
 		l.add_theme_color_override("font_outline_color", Color.BLACK)
 		l.add_theme_constant_override("outline_size", 4)
 		l.add_theme_font_size_override("font_size", 11)
-	_hud.position = Vector2(6, 4)
+	# the prompt line, centred just over the cards HUD
+	_hud.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_hud.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hud.offset_left = 0.0
+	_hud.offset_right = 0.0
+	_hud.offset_bottom = -CardsHud.PANEL_H - 20.0
+	_hud.offset_top = _hud.offset_bottom
+	_hud.grow_vertical = Control.GROW_DIRECTION_BEGIN  # more lines push it up
+	_counters.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_counters.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_counters)
 	_build_pause(layer)
 	_cards.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
