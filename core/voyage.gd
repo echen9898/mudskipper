@@ -64,6 +64,8 @@ static func setup(board: RefCounted, cfg: RefCounted, map_start: Vector2) -> voi
 			elif near == 0:
 				open_sea.append(b)
 	var sites: Array[Vector2i] = _spread(shore, cfg.campsites, cfg.campsite_spacing, [], rng)
+	if cfg.site_reach > 0:
+		_cover(board, cfg, shore, sites)
 	for b in sites:
 		board.campsites.append(make_site(board, b))
 	board.anchors.assign(_spread(open_sea, cfg.anchors, cfg.anchor_spacing, sites, rng))
@@ -140,6 +142,115 @@ static func _flank(board: RefCounted, q: Vector2i, ahead: Vector2i) -> void:
 	for side: Vector2i in [Vector2i(ahead.y, ahead.x), -Vector2i(ahead.y, ahead.x)]:
 		if board.in_bounds(q + side) and not board.marks.has(q + side):
 			board.marks.append(q + side)
+
+
+## Night rule coverage: the share (0..1) of the course corridor that has at
+## least cfg.site_choice campsites within cfg.site_reach blocks of water.
+## 1.0 with no corridor (no course) or no check (site_reach 0).
+static func coverage(board: RefCounted, cfg: RefCounted) -> float:
+	if cfg.site_reach <= 0:
+		return 1.0
+	var sites: Array[Vector2i] = []
+	for c: RefCounted in board.campsites:
+		sites.append(c.pos)
+	var lane := _corridor(board, cfg.corridor)
+	if lane.is_empty():
+		return 1.0
+	var count := {}
+	for st in sites:
+		for b: Vector2i in _within(board, st, cfg.site_reach):
+			count[b] = count.get(b, 0) + 1
+	var ok := 0
+	for b in lane:
+		if count.get(b, 0) >= cfg.site_choice:
+			ok += 1
+	return float(ok) / lane.size()
+
+
+## Adds shore sites to `sites` (in place), most needed first, until
+## cfg.site_cover of the corridor has cfg.site_choice sites in reach or no
+## candidate helps. Each new site keeps cfg.cover_spacing from the others.
+static func _cover(board: RefCounted, cfg: RefCounted, shore: Array[Vector2i], sites: Array[Vector2i]) -> void:
+	var lane := _corridor(board, cfg.corridor)
+	if lane.is_empty():
+		return
+	var in_lane := {}
+	for b in lane:
+		in_lane[b] = true
+	var count := {}
+	for st in sites:
+		for b: Vector2i in _within(board, st, cfg.site_reach):
+			count[b] = count.get(b, 0) + 1
+	var reach := {}  # candidate -> corridor blocks it reaches
+	for c in shore:
+		var r: Array[Vector2i] = []
+		for b: Vector2i in _within(board, c, cfg.site_reach):
+			if in_lane.has(b):
+				r.append(b)
+		if not r.is_empty():
+			reach[c] = r
+	while true:
+		var ok := 0
+		for b in lane:
+			if count.get(b, 0) >= cfg.site_choice:
+				ok += 1
+		if float(ok) / lane.size() >= cfg.site_cover:
+			return
+		var best := Vector2i(-1, -1)
+		var gain := 0
+		for c: Vector2i in reach:  # dictionary order is insertion order: deterministic
+			var far := true
+			for o in sites:
+				far = far and Vector2(c).distance_to(o) >= cfg.cover_spacing
+			if not far:
+				continue
+			var g := 0
+			for b: Vector2i in reach[c]:
+				g += 1 if count.get(b, 0) < cfg.site_choice else 0
+			if g > gain:
+				gain = g
+				best = c
+		if gain == 0:
+			return
+		sites.append(best)
+		for b: Vector2i in _within(board, best, cfg.site_reach):
+			count[b] = count.get(b, 0) + 1
+
+
+## Open blocks within r (Chebyshev) of the shortest route round the course.
+static func _corridor(board: RefCounted, r: int) -> Array[Vector2i]:
+	if board.start_blocks.is_empty() or board.legs.is_empty():
+		return []
+	var path := Route.shortest(board, board.start_blocks[0], 0)
+	var seen := {}
+	var out: Array[Vector2i] = []
+	for p in path:
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var b: Vector2i = p + Vector2i(dx, dy)
+				if not seen.has(b) and board.in_bounds(b) and board.is_open(b):
+					seen[b] = true
+					out.append(b)
+	return out
+
+
+## Open blocks within n steps (8 directions, through open water) of block b,
+## b included.
+static func _within(board: RefCounted, b: Vector2i, n: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = [b]
+	var seen := {b: true}
+	var frontier: Array[Vector2i] = [b]
+	for k in n:
+		var next: Array[Vector2i] = []
+		for q in frontier:
+			for d in Rules.DIRS:
+				var e: Vector2i = q + d
+				if not seen.has(e) and board.in_bounds(e) and board.is_open(e):
+					seen[e] = true
+					out.append(e)
+					next.append(e)
+		frontier = next
+	return out
 
 
 ## A campsite at water block b, facing the land round it.

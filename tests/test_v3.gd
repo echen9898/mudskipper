@@ -198,3 +198,19 @@ func test_oars_then_sail_and_ripped_moves() -> void:
 		check(g.play(t) == "", "sail with a ripped sail")
 		check(g.players[0].pos.x - from.x == 1, "a ripped beam reach goes 1")
 	check(not g.players[0].ripped, "mended after 2 moves")
+
+
+## Night rule maps (context section 35): every setup whose rules have a night
+## gives its course corridor enough campsites in reach (the coverage check),
+## and the coverage placer is what gets it there.
+func test_night_setups_have_campsites_in_reach() -> void:
+	for file in DirAccess.get_files_at("res://configs/setups"):
+		var s: RefCounted = Setup.named(file.get_basename())
+		if s.error != "" or s.rules.night_rounds == 0 or s.rules.day_rounds == 0:
+			continue
+		check(s.voyage.site_reach > 0, "setup %s has a night but no coverage check (voyage site_reach)" % file)
+		var b: RefCounted = s.board()
+		var cover := Voyage.coverage(b, s.voyage)
+		# ponytail: 0.85, not site_cover: open water no shore site reaches
+		# keeps standard_1 at 0.90; raise with coves (section 30)
+		check(cover >= 0.85, "setup %s: %.0f%% of the corridor has %d campsites within %d blocks" % [file, cover * 100.0, s.voyage.site_choice, s.voyage.site_reach])

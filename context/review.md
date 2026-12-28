@@ -27,3 +27,10 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --headless --path . -s tools/rollout.gd -- --setup=v4 --games=100`.
 - **Found:** boats camp about once a race and spend about 2 of 3 nights at sea: camping still doesn't pay enough, or sites are too far off the route. Items 4 and 5 look at that.
 - **Judge:** nothing yet to see in play.
+
+## Item 4: campsite coverage (section 35, step 4)
+- **What:** a check that campsites are within about 2 daytime turns (5 blocks of water) of the course, with a choice of 2, and a placer that adds shore sites until 95% of the course corridor passes (or no site helps). On standard_1 the old 24 sites covered only 16% of the course; the placer adds 12 (36 in all) for 90%.
+- **Effect:** under v4, camps per boat 1.1 → 1.9 and nights at sea 1.9 → 0.7; nearly every boat camps.
+- **See it:** `godot --path . res://presentation/replay.tscn -- --setup=v4 --game=1` (the extra tents along the course; the replay is still v3-styled: no night look yet).
+- **Calls made alone:** reach measured in blocks of water, not turns (wind-free, so a map passes or fails whatever the wind); the test asks 85%, not 95%, because open water on standard_1 can't be reached from any shore (coves, section 30, should fix that).
+- **Judge:** whether 36 tents on standard_1 look crowded.

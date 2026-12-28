@@ -36,3 +36,13 @@ var finish_square := false
 ## way the course runs through it: the line's two ends, so a boat can't slide
 ## along the line into the square
 var line_marks := false
+## campsite coverage for the night rule (context section 35): every block of
+## the course corridor (open blocks within `corridor` of the shortest route)
+## should have at least site_choice campsites within site_reach blocks of
+## water (about 2 daytime turns at 5); the placer adds shore sites until
+## site_cover of the corridor does. site_reach 0 = no check, no extra sites
+var site_reach := 0
+var site_choice := 2
+var site_cover := 0.95
+var corridor := 3
+var cover_spacing := 3.0  # blocks between an added site and any other, at least
