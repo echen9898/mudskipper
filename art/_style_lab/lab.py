@@ -439,18 +439,28 @@ def detail(m: np.ndarray, t: np.ndarray, pal) -> np.ndarray:
 # --- compositing ---------------------------------------------------------
 
 
-def model_sprite(asset: str, params: dict, palette: str, cam, canvas: tuple[int, int], pivot: tuple[int, int], scale: float = 1.0) -> np.ndarray:
-	'''Renders one frame of an art/ model with this camera (and its light),
-	optionally scaled about its origin.'''
+def load_model(asset: str):
+	'''An art/ model's module (its geometry() and any constants).'''
 	if str(ART) not in sys.path:
 		sys.path.insert(0, str(ART))	# models share code kept in art/, as in pixgen.build
 	spec = importlib.util.spec_from_file_location(asset.replace("/", "_"), ART / asset / "model.py")
 	mod = importlib.util.module_from_spec(spec)
 	spec.loader.exec_module(mod)
-	mesh = mod.geometry(params)
+	return mod
+
+
+def model_mesh(asset: str, params: dict, scale: float = 1.0) -> Mesh:
+	'''One frame of an art/ model's mesh, optionally scaled about its origin.'''
+	mesh = load_model(asset).geometry(params)
 	if scale != 1.0:
 		mesh = replace(mesh, tris=[(*(tuple(np.multiply(v, scale)) for v in t[:3]), t[3]) for t in mesh.tris])
-	img = render_mesh(mesh, cam, load_palette(ART / "palettes" / f"{palette}.json"), canvas, pivot)
+	return mesh
+
+
+def model_sprite(asset: str, params: dict, palette: str, cam, canvas: tuple[int, int], pivot: tuple[int, int], scale: float = 1.0) -> np.ndarray:
+	'''Renders one frame of an art/ model with this camera (and its light),
+	optionally scaled about its origin.'''
+	img = render_mesh(model_mesh(asset, params, scale), cam, load_palette(ART / "palettes" / f"{palette}.json"), canvas, pivot)
 	return np.array(img.convert("RGBA"))
 
 

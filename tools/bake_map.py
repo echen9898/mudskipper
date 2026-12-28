@@ -10,7 +10,8 @@ Writes maps/<name>/ for configs/maps/<name>.json:
 		drawn in front of it: (row + margin) * 1000 as R * 256 + G
 	water.png	per pixel of the water plane: R metres out from the coast
 		* 10, G island shadow, B beach weight
-	map.json	seed, sizes, camera and the board's land
+	map.json	seed, sizes, camera, the board's land and the lighthouses
+		(style, lamp and foot in world px, for the night light)
 	map_config.json	a copy of the config it was baked from
 
 Every map in configs/maps/ gets the current look automatically (context
@@ -38,6 +39,7 @@ from PIL import Image
 from pixgen.camera import load_cameras
 from pixgen.finish import colour
 from pixgen.palette import load_palette
+from pixgen.finish import _shift
 from pixgen.raster_mesh import mesh_buffers
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,6 +52,12 @@ MARGIN = 3	# blocks of open sea drawn round the board; tall land fits in it
 BLOCK_PX = (32, 18)	# must match presentation's BLOCK
 LIGHT = "front"
 PALETTE = "terrain-painterly"
+# lighthouses (context section 39, G and I): how many, how far apart, their
+# size against the life-size model, and how much clear grass they stand on
+LIGHTHOUSES = 2
+LIGHTHOUSE_APART_M = 60.0
+LIGHTHOUSE_SCALE = 0.8
+LIGHTHOUSE_CLEAR_M = 3.0	# no trees this close to the tower
 
 
 def beach_weight(f: "lab.Field", sand: list[list[int]], x0: float, y1: float) -> np.ndarray | None:
@@ -76,6 +84,106 @@ def beach_blocks(f: "lab.Field", parts: np.ndarray, x0: float, y1: float, w: int
 	total = np.bincount(idx, minlength=w * h)
 	sand = np.bincount(idx, weights=(parts[fringe] == "beach").astype(float), minlength=w * h)
 	return [int(t > 0 and s * 2 >= t) for s, t in zip(sand, total)]
+
+
+def window_range(a: np.ndarray, up: int, down: int, left: int, right: int) -> tuple[np.ndarray, np.ndarray]:
+	'''Per field point (j, i), the min and max of a over rows j - up to
+	j + down and columns i - left to i + right (edges clamped).'''
+	p = np.pad(a, ((up, down), (left, right)), mode="edge")
+	win = np.lib.stride_tricks.sliding_window_view(p, (up + down + 1, left + right + 1))
+	return win.min(axis=(2, 3)), win.max(axis=(2, 3))
+
+
+def lighthouse_sites(f: "lab.Field", hgt: np.ndarray, parts: np.ndarray, w: int, h: int, x0: float, y1: float) -> list[tuple[int, int, float]]:
+	'''Field points (row, column) for the lighthouses, best first, with the
+	height of the ground they stand at.
+
+	A site is grass on top of the land, never a cliff face: meadow or forest
+	(the trees are cleared round it) 2.5 to 6 m back from the coast, at least
+	1 m up, level under the tower (heights within 0.6 m over about 1.2 m
+	each way; it stands at the lowest, so nothing floats), and with the
+	ground behind it to the north-west, where the house goes, no lower
+	(within 0.25 m) and not much higher (it sinks into a rise up to 1.2 m).
+	Among those, the most open to the sea (the share of water within about
+	10 m) wins: points and headlands, as on the Maine coast, with a little
+	extra for height. Open meadow is worth a little more than forest.
+	Sites stand on the board, 4 blocks in from the edge (which fades out),
+	and at least LIGHTHOUSE_APART_M apart.
+	'''
+	step = lab.BLOCK_M / lab.FINE
+	k = int(round(1.2 / step))
+	lo, hi = window_range(hgt, k, k, k, k)
+	house_lo, house_hi = window_range(hgt, int(round(2.0 / step)), 0, int(round(3.2 / step)), 0)	# rows run north to south
+	sea = lab.blur((f.sd < 0).astype(float), 10.0 / step / 2)
+	gx, gy = f.x / lab.BLOCK_M + x0, y1 - f.y / lab.BLOCK_M
+	ok = np.isin(parts, ["meadow", "forest"]) & (f.sd > 2.5) & (f.sd < 6.0) & (hgt > 1.0) & (hi - lo < 0.6)
+	ok &= (house_lo >= lo - 0.25) & (house_hi <= lo + 1.2)
+	ok &= (gx >= 4) & (gx < w - 4) & (gy >= 4) & (gy < h - 4)	# clear of the faded map border
+	score = np.where(ok, sea + 0.02 * hgt + 0.1 * (parts == "meadow"), -1.0)	# open meadow before forest
+	order = np.lexsort((np.arange(score.size), -score.ravel()))
+	sites = list()
+	for idx in order:
+		if score.flat[idx] < 0 or len(sites) == LIGHTHOUSES:
+			break
+		j, i = divmod(int(idx), score.shape[1])
+		if all(np.hypot(f.x[j, i] - f.x[a, b], f.y[j, i] - f.y[a, b]) > LIGHTHOUSE_APART_M for a, b, _ in sites):
+			sites.append((j, i, float(lo[j, i])))
+	return sites
+
+
+def cleared(dx: float, dy: float) -> bool:
+	'''True if a tree this far (plane metres) from a lighthouse's foot is
+	cleared: within LIGHTHOUSE_CLEAR_M, or in front of it (nearer the
+	viewer, so it would hide the tower) within twice that.'''
+	return np.hypot(dx, dy) < LIGHTHOUSE_CLEAR_M or (abs(dx) < LIGHTHOUSE_CLEAR_M and -2 * LIGHTHOUSE_CLEAR_M < dy < 0)
+
+
+def bake_lighthouses(rgb: np.ndarray, dep: np.ndarray, alpha: np.ndarray, f: "lab.Field", hgt: np.ndarray, parts: np.ndarray, cam, w: int, h: int, x0: float, y1: float, seed: int) -> list[dict]:
+	'''Renders the lighthouses into the land, in 3D: each pixel of the
+	model is drawn only where it is nearer the camera than the terrain
+	there, so the footing sinks into the grass and a rise in front hides
+	the foot. Drawn pixels become land with the model's depth, so trees
+	and the game's boats sort against them.
+
+	Returns:
+		Per lighthouse: style 0..4, and the lamp and the tower's foot in
+		world px (block b's corner at b * BLOCK_PX).
+	'''
+	pal = load_palette(ROOT / "art" / "palettes" / "lighthouse-painterly.json")
+	styles = np.random.default_rng([seed, w, h]).permutation(5)	# different styles on one map, and maps of one seed differ
+	lamp_z = lab.load_model("lighthouses").LAMP_Z
+	ce, se = np.cos(cam.elev), np.sin(cam.elev)
+	canvas, pivot = (120, 120), (70, 100)
+	out = list()
+	for n, (j, i, ground) in enumerate(lighthouse_sites(f, hgt, parts, w, h, x0, y1)):
+		style = int(styles[n])
+		p = np.array([f.x[j, i], f.y[j, i], ground])
+		m, t, d, _ = mesh_buffers(lab.model_mesh("lighthouses", {"style": style}, LIGHTHOUSE_SCALE), cam, pal, canvas, pivot)
+		# outline pixels grown past the silhouette take their neighbour's depth
+		for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+			d = np.where((m >= 0) & (d < -1e8), np.maximum(d, _shift(d, dy, dx, -1e9)), d)
+		img = np.array(colour(m, t, pal.lut))
+		x, up, d0 = cam.project(p)
+		ax, ay = int(round(x * cam.ppm)) - pivot[0], int(round(rgb.shape[0] - up * cam.ppm)) - pivot[1]
+		for jj in range(canvas[1]):
+			for ii in range(canvas[0]):
+				yy, xx = ay + jj, ax + ii
+				if m[jj, ii] < 0 or not (0 <= yy < rgb.shape[0] and 0 <= xx < rgb.shape[1]):
+					continue
+				dd = d[jj, ii] + d0
+				if dd >= dep[yy, xx] - 0.05:
+					rgb[yy, xx] = img[jj, ii, :3]
+					alpha[yy, xx] = 255
+					# the depth map wants ground depth (as for trees, which
+					# take their foot's): this pixel's plane y from its screen
+					# height and true depth, at the foot's height
+					yw = (rgb.shape[0] - yy) / cam.ppm * se - dd * ce
+					dep[yy, xx] = -yw * ce + ground * se
+		lamp = p + np.array([0.0, 0.0, lamp_z[style] * LIGHTHOUSE_SCALE])
+		lx, lup, _ = cam.project(lamp)
+		off = np.array(BLOCK_PX) * MARGIN
+		out.append({"style": style, "lamp": [round(lx * cam.ppm - off[0], 1), round(rgb.shape[0] - lup * cam.ppm - off[1], 1)], "foot": [round(x * cam.ppm - off[0], 1), round(rgb.shape[0] - up * cam.ppm - off[1], 1)], "plane": [float(p[0]), float(p[1])]})
+	return out
 
 
 def input_files(name: str) -> list[Path]:
@@ -157,10 +265,14 @@ def bake(name: str) -> Path:
 			if kind:
 				spots.append((np.array([f.x[j, i] + rng.uniform(-0.4, 0.4), f.y[j, i] + rng.uniform(-0.4, 0.4), hgt[j, i]]), kind))
 	spots.sort(key=lambda s: -s[0][1])
+	towers = bake_lighthouses(rgb, dep, alpha, f, hgt, parts, cam, w, h, x0, y1, seed)
 	for p, kind in spots:
 		x, up, d = cam.project(p)
 		options = sprites[kind]
-		lab.paste(rgb, dep, options[int(rng.integers(0, len(options)))], (round(x * cam.ppm), round(size[1] - up * cam.ppm)), lab.TREE_PIVOT, d, alpha)
+		pick = int(rng.integers(0, len(options)))	# drawn even for a cleared tree, so the others keep their looks
+		if any(cleared(p[0] - t["plane"][0], p[1] - t["plane"][1]) for t in towers):
+			continue
+		lab.paste(rgb, dep, options[pick], (round(x * cam.ppm), round(size[1] - up * cam.ppm)), lab.TREE_PIVOT, d, alpha)
 	Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA").save(out / "land.png")
 	# depth: the ground row with the same camera depth (depth = -y cos e for
 	# ground points), in board corner rows (block b spans rows b..b+1)
@@ -170,7 +282,7 @@ def bake(name: str) -> Path:
 	d, shade, beach = lab.water_data(f, hgt, cam, cam.light_dir, size, force)
 	water = np.dstack([np.clip(d * 10, 0, 255), shade * 255, np.clip(beach, 0, 1) * 255]).astype(np.uint8)
 	Image.fromarray(water, "RGB").save(out / "water.png")
-	meta = {"seed": seed, "width": w, "height": h, "margin": MARGIN, "block_px": BLOCK_PX, "ppm": cam.ppm, "elevation_deg": cam.elevation_deg, "light": LIGHT, "palette": PALETTE, "land": board["land"], "beach": beach_blocks(f, parts, x0, y1, w, h), "inputs": input_hash(name)}
+	meta = {"seed": seed, "width": w, "height": h, "margin": MARGIN, "block_px": BLOCK_PX, "ppm": cam.ppm, "elevation_deg": cam.elevation_deg, "light": LIGHT, "palette": PALETTE, "land": board["land"], "beach": beach_blocks(f, parts, x0, y1, w, h), "lighthouses": [{k: t[k] for k in ("style", "lamp", "foot")} for t in towers], "inputs": input_hash(name)}
 	(out / "map.json").write_text(json.dumps(meta))
 	(out / "board.json").unlink()
 	shutil.copy(ROOT / "configs" / "maps" / f"{name}.json", out / "map_config.json")

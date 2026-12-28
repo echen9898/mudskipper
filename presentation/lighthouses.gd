@@ -1,91 +1,115 @@
 extends Node2D
-## Maine lighthouses on headlands (context section 36, item 20), code-drawn
-## in 5 styles: white cone, black-and-white bands, square tower with a
-## keeper's house, red brick, squat granite. One or two per map, on the land
-## blocks most surrounded by sea, far apart; seeded by the map, so a map
-## always has the same ones. The lamp glows at dusk and night (set_dark).
+## The lighthouses' lights at night (context section 39, G). The towers
+## themselves are baked into the land (tools/bake_map.py renders 3D models
+## of five Maine styles onto grass on headlands); the bake writes each lamp's
+## world position to map.json, and BakedMap.lighthouses passes them here.
+##
+## Each lighthouse sweeps two opposite beams round over the water, as a
+## rotating lens does: a soft, additive cone that fades with distance, turning
+## in a level circle at the lamp's height, so it is squeezed by the camera's
+## 34 degree elevation (an ellipse on screen). The lamp itself glows, and
+## flashes as a beam swings past the viewer. All fade in with dusk (set_dark).
 
-const BLOCK := Vector2(32, 18)  # as BoardView.BLOCK
-const INK := Color("1d1a26")
-var _spots: Array = []  # [px, style]
+const GROUND_Y := 0.56  # as BoardView.GROUND_Y: a level circle's height on screen
+const BEAM_COLOUR := Color(1.0, 0.94, 0.78)
+const BEAM_ENERGY := 0.9
+const BEAM_REACH := 3.0  # beam texture scale: the beam fades out about 380 px (12 blocks) from the lamp
+const PERIODS: Array[float] = [7.0, 9.0, 6.0, 8.0, 10.0]  # seconds per turn, by style
+const LAMP_ENERGY := 1.4
+const FLASH := 1.6  # extra lamp energy at the moment a beam points at the viewer
+
+var _beams: Array[Node2D] = []  # per lighthouse: the turning node holding its beam light
 var _lamps: Array[PointLight2D] = []
+var _halos: Array[PointLight2D] = []
+var _periods: Array[float] = []
+var _dark := 0.0
+var _t := 0.0
+static var _beam_tex: Texture2D
 
 
-func setup(board: RefCounted, seed_value: int) -> void:
-	z_index = 40
-	var cands: Array = []
-	for y in board.height:
-		for x in board.width:
-			var b := Vector2i(x, y)
-			if not board.is_land(b):
-				continue
-			var sea := 0
-			for dy in range(-2, 3):
-				for dx in range(-2, 3):
-					var q := b + Vector2i(dx, dy)
-					sea += 1 if board.in_bounds(q) and not board.is_land(q) else 0
-			if sea >= 15:
-				cands.append([sea, b])
-	cands.sort_custom(func(a: Array, c: Array) -> bool: return a[0] > c[0] or (a[0] == c[0] and (a[1].y < c[1].y or (a[1].y == c[1].y and a[1].x < c[1].x))))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	for c: Array in cands:
-		if _spots.size() == 2:
-			break
-		var px := (Vector2(c[1]) + Vector2(0.5, 0.6)) * BLOCK
-		var far := true
-		for s: Array in _spots:
-			far = far and px.distance_to(s[0]) > 600.0
-		if far:
-			_spots.append([px, rng.randi_range(0, 4)])
-	for s: Array in _spots:
-		var l := PointLight2D.new()
-		l.texture = preload("res://presentation/night_lights.gd")._glow()
-		l.position = s[0] + Vector2(0, -34)
-		l.color = Color(1.0, 0.9, 0.6)
-		l.texture_scale = 0.7
-		l.energy = 0.0
-		add_child(l)
-		_lamps.append(l)
+## Lights for the baked lighthouses.
+##
+## Args:
+##	lighthouses: From BakedMap.lighthouses: per lighthouse a dictionary with
+##		"style" (0..4) and "lamp" (world px).
+func setup(lighthouses: Array) -> void:
+	for h: Dictionary in lighthouses:
+		var at := Vector2(h.lamp[0], h.lamp[1])
+		var style := int(h.style)
+		var level := Node2D.new()  # the beam's level plane, as the camera sees it
+		level.position = at
+		level.scale = Vector2(1, GROUND_Y)
+		add_child(level)
+		var turn := Node2D.new()
+		level.add_child(turn)
+		var beam := PointLight2D.new()
+		beam.texture = _beam()
+		beam.texture_scale = BEAM_REACH
+		beam.color = BEAM_COLOUR
+		beam.blend_mode = Light2D.BLEND_MODE_ADD
+		beam.energy = 0.0
+		turn.add_child(beam)
+		_beams.append(turn)
+		_periods.append(PERIODS[style % PERIODS.size()])
+		var halo := _glow_light(at, 0.9, Color(1.0, 0.9, 0.65))  # soft light on the ground round the tower
+		var lamp := _glow_light(at, 0.14, Color(1.0, 0.95, 0.8))  # the lantern room itself
+		_halos.append(halo)
+		_lamps.append(lamp)
 
 
-## How dark it is, 0 to 1: the lamps light up.
+func _glow_light(at: Vector2, size: float, colour: Color) -> PointLight2D:
+	var l := PointLight2D.new()
+	l.texture = preload("res://presentation/night_lights.gd")._glow()
+	l.position = at
+	l.texture_scale = size
+	l.color = colour
+	l.blend_mode = Light2D.BLEND_MODE_ADD
+	l.energy = 0.0
+	add_child(l)
+	return l
+
+
+## Two opposite beams pointing along +x and -x from the texture's centre:
+## narrow at the lamp, widening a little, soft at the edges, fading with
+## distance (and dimmed in the first few px so the lamp isn't a blob).
+static func _beam() -> Texture2D:
+	if _beam_tex == null:
+		var n := 256
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		var c := (n - 1) * 0.5
+		for y in n:
+			for x in n:
+				var v := Vector2(x - c, y - c)
+				var r := v.length() / c
+				var a := absf(v.angle())
+				a = minf(a, PI - a)  # angle off either beam's axis
+				var width := 0.05 + 0.07 * r  # half width, radians
+				var k := exp(-pow(a / width, 2.0)) * pow(maxf(0.0, 1.0 - r), 1.6) * smoothstep(0.0, 0.08, r)
+				img.set_pixel(x, y, Color(1, 1, 1, k))
+		_beam_tex = ImageTexture.create_from_image(img)
+	return _beam_tex
+
+
+## How dark it is, 0 to 1: the lights fade in.
 func set_dark(amount: float) -> void:
-	for l in _lamps:
-		l.energy = 0.8 * amount
+	_dark = amount
 
 
-func _draw() -> void:
-	for s: Array in _spots:
-		_tower(s[0], s[1])
-
-
-## One lighthouse standing at `at` (its base), in style 0..4.
-func _tower(at: Vector2, style: int) -> void:
-	var h: float = [30.0, 34.0, 26.0, 30.0, 20.0][style]
-	var wb: float = [7.0, 7.0, 6.0, 7.0, 9.0][style]  # half width at the base
-	var wt: float = [4.0, 4.5, 6.0, 4.5, 7.0][style]  # half width at the top
-	var body: Color = [Color("f3efe6"), Color("f3efe6"), Color("f3efe6"), Color("b5533e"), Color("9a9a94")][style]
-	draw_set_transform(at + Vector2(0, 2), 0, Vector2(1, 0.4))
-	draw_circle(Vector2.ZERO, wb + 4, Color(0, 0, 0, 0.25))
-	draw_set_transform(Vector2.ZERO)
-	if style == 2:  # keeper's house beside the tower
-		draw_rect(Rect2(at + Vector2(4, -10), Vector2(14, 10)), Color("f3efe6"))
-		draw_colored_polygon(PackedVector2Array([at + Vector2(3, -10), at + Vector2(11, -17), at + Vector2(19, -10)]), Color("b5533e"))
-		draw_rect(Rect2(at + Vector2(9, -6), Vector2(3, 6)), INK)
-	var shape := PackedVector2Array([at + Vector2(-wb, 0), at + Vector2(wb, 0), at + Vector2(wt, -h), at + Vector2(-wt, -h)])
-	draw_colored_polygon(shape, body)
-	if style == 1:  # black bands
-		for k in 2:
-			var y0: float = -h * (0.25 + 0.4 * k)
-			var y1: float = y0 - h * 0.18
-			var w0: float = lerpf(wb, wt, -y0 / h)
-			var w1: float = lerpf(wb, wt, -y1 / h)
-			draw_colored_polygon(PackedVector2Array([at + Vector2(-w0, y0), at + Vector2(w0, y0), at + Vector2(w1, y1), at + Vector2(-w1, y1)]), INK)
-	draw_colored_polygon(PackedVector2Array([at + Vector2(0, 0), at + Vector2(wb, 0), at + Vector2(wt, -h), at + Vector2(0, -h)]), Color(0, 0, 0, 0.15))  # shaded side
-	draw_polyline(shape + PackedVector2Array([shape[0]]), INK, 1.0)
-	draw_rect(Rect2(at + Vector2(-wt - 2, -h - 2), Vector2(2 * wt + 4, 2)), INK)  # gallery
-	draw_rect(Rect2(at + Vector2(-wt + 1, -h - 8), Vector2(2 * wt - 2, 6)), Color("f2d45a"))  # lantern room
-	draw_rect(Rect2(at + Vector2(-wt + 1, -h - 8), Vector2(2 * wt - 2, 6)), INK, false, 1.0)
-	draw_colored_polygon(PackedVector2Array([at + Vector2(-wt, -h - 8), at + Vector2(wt, -h - 8), at + Vector2(0, -h - 13)]), Color("c0463a") if style != 4 else INK)
-	draw_rect(Rect2(at + Vector2(-1.5, -6), Vector2(3, 6)), INK)  # door
+func _process(delta: float) -> void:
+	_t += delta
+	var on := _dark > 0.01
+	for k in _beams.size():
+		var turn := _beams[k]
+		var beam := turn.get_child(0) as PointLight2D
+		beam.visible = on
+		_lamps[k].visible = on
+		_halos[k].visible = on
+		if not on:
+			continue
+		var a := fposmod(_t / _periods[k] + 0.37 * k, 1.0) * TAU
+		turn.rotation = a
+		# a beam points at the viewer (down the screen, +y) when a is PI/2 or 3PI/2
+		var flash := pow(absf(sin(a)), 24.0)
+		beam.energy = BEAM_ENERGY * _dark
+		_lamps[k].energy = (LAMP_ENERGY + FLASH * flash) * _dark
+		_halos[k].energy = (0.35 + 0.4 * flash) * _dark

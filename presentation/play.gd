@@ -66,7 +66,7 @@ var _view := BoardView.new()
 var _chart := ChartView.new()
 var _hud := Label.new()  # the prompt line over the cards HUD (and load errors)
 var _counters := RoundCounters.new()  # top left: the round, rounds to dark or dawn
-var _lights_ashore := Lighthouses.new()  # lighthouses on headlands
+var _lights_ashore := Lighthouses.new()  # the baked lighthouses' lights at night
 var _wakes := Wakes.new()  # foam under gliding boats
 var _clouds := Clouds.new()  # drifting with the wind
 var _lamps := NightLights.new()  # lanterns, campfires, anchor lights
@@ -178,7 +178,7 @@ func _ready() -> void:
 		return
 	_view.get("_baked").overlay.add_child(_wakes)  # above the water, under land and boats
 	_view.add_child(_lights_ashore)
-	_lights_ashore.setup(_board, _board.width * 131 + _board.height)  # seeded by the map
+	_lights_ashore.setup(_view.get("_baked").lighthouses)
 	_frame.board_px = Vector2(_board.width, _board.height) * BLOCK
 	add_child(_frame)
 	_fit_limits()

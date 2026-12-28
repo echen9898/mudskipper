@@ -7,6 +7,7 @@ extends Node2D
 ## close view there. Command line, after `--`:
 ##	--view=close|chart  --map=NAME (configs/maps/, default circuit_1)
 ##	--at=X,Y (block the close view centres on)  --zoom=Z (start zoom)
+##	--night (the night tint with the lighthouses lit)
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const MapConfig := preload("res://core/map_config.gd")
@@ -18,6 +19,8 @@ const BakedMap := preload("res://presentation/baked_map.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
 const SmoothZoom := preload("res://presentation/smooth_zoom.gd")
 const SeaFrame := preload("res://presentation/sea_frame.gd")
+const Daylight := preload("res://presentation/daylight.gd")
+const Lighthouses := preload("res://presentation/lighthouses.gd")
 
 const BLOCK := Vector2(32, 18)  # a block on screen in the close view
 const CELL := Vector2(16, 9)  # an art cell: half a block
@@ -80,6 +83,14 @@ func _ready() -> void:
 	_depth = _water_depth()
 	add_child(_world)
 	_build_close()
+	if "--night" in OS.get_cmdline_user_args() and _baked != null:
+		var night := CanvasModulate.new()
+		night.color = Daylight.NIGHT
+		add_child(night)
+		var lights := Lighthouses.new()
+		_world.add_child(lights)
+		lights.setup(_baked.lighthouses)
+		lights.set_dark(1.0)
 	var chart_layer := CanvasLayer.new()
 	chart_layer.layer = 1
 	add_child(chart_layer)

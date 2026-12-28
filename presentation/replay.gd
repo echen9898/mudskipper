@@ -20,6 +20,7 @@ const Solver := preload("res://core/solver.gd")
 const Bots := preload("res://core/bots.gd")
 const Daylight := preload("res://presentation/daylight.gd")
 const NightLights := preload("res://presentation/night_lights.gd")
+const Lighthouses := preload("res://presentation/lighthouses.gd")
 const Rules := preload("res://core/rules.gd")
 
 const BLOCK := BoardView.BLOCK
@@ -28,6 +29,7 @@ const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 
 var _light := CanvasModulate.new()  # dusk and night (Daylight)
 var _lamps := NightLights.new()
+var _lights_ashore := Lighthouses.new()  # the baked lighthouses' lights at night
 var _rules: RefCounted
 var _pack := PackLoader.new()
 var _board: RefCounted
@@ -85,6 +87,8 @@ func _ready() -> void:
 	if why != "":
 		_hud.text = why
 		return
+	_view.add_child(_lights_ashore)
+	_lights_ashore.setup(_view.get("_baked").lighthouses)
 	for i in players:
 		_view.add_boat()
 	_players = players
@@ -206,7 +210,9 @@ func _show() -> void:
 	_update_preview()
 	_view.started = now.boats.all(func(b: Dictionary) -> bool: return b.leg > 0)
 	_light.color = Daylight.tint(_rules, _steps[_shown].round)
-	_lamps.set_dark(clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0))
+	var dark := clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0)
+	_lamps.set_dark(dark)
+	_lights_ashore.set_dark(dark)
 	_view.redraw()
 	_fill_hud(now)
 	_log.reset_size()

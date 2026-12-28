@@ -10,6 +10,9 @@ const WATER_SHADER := preload("res://presentation/water.gdshader")
 const OCCLUDE_SHADER := preload("res://presentation/occlude.gdshader")
 
 var margin := 0
+## the baked lighthouses (tools/bake_map.py): per one, "style" 0..4 and
+## "lamp" and "foot" in world px
+var lighthouses: Array = []
 var overlay := Node2D.new()  # draw the grid here: between water and land
 var _block := Vector2.ZERO
 var _depth: Texture2D
@@ -43,6 +46,7 @@ func load_map(dir: String, board: RefCounted, block: Vector2) -> String:
 	_block = block
 	_depth = load(dir + "/depth.png")
 	_beach = PackedByteArray(meta.get("beach", []))
+	lighthouses = meta.get("lighthouses", [])
 	_width = board.width
 	var water := Sprite2D.new()
 	water.texture = load(dir + "/water.png")
