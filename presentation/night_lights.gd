@@ -44,9 +44,9 @@ static func lamp_for(view: Node, board: RefCounted, at: Vector2, rest: Array, si
 		return ["", at]
 	if rest[0] == "camp":
 		if view.camp_on_beach(site):
-			# ponytail: Rules.DIRS and BoardView.BLOCK copied as literals, so
-			# this file needs no preloads; they never change
-			return ["fire", at + Vector2(_dir(board.campsites[site].land_dir)) * Vector2(32, 18) * 0.9]
+			# ponytail: Rules.DIRS copied as a literal, so this file needs no
+			# preloads; it never changes. The view turns it to its facing
+			return ["fire", at + view.dir_px(Vector2(_dir(board.campsites[site].land_dir))) * 0.9]
 		return ["anchor", at + Vector2(0, -6)]
 	return ["lantern", at + Vector2(0, -14)]
 

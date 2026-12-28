@@ -3,12 +3,15 @@ extends Node2D
 ## for the game grid, then land with its rocks and trees.
 ##
 ## Children are placed so the overlay's coordinates are world coordinates
-## (block centre p at (p + 0.5) * BLOCK); the images extend `margin` blocks
-## beyond the board.
+## (view block centre v at (v + 0.5) * BLOCK); the images extend `margin`
+## blocks beyond the board. The bake has a view per facing (context section
+## 39, J; facing.gd); set_facing() swaps every layer to another.
 
 const WATER_SHADER := preload("res://presentation/water.gdshader")
 const OCCLUDE_SHADER := preload("res://presentation/occlude.gdshader")
 const TREES_SHADER := preload("res://presentation/trees.gdshader")
+const Facing := preload("res://presentation/facing.gd")
+const SUFFIX: Array[String] = ["", "_e", "_s", "_w"]  # per facing, the bake's file names (tools/bake_map.py)
 const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]  # as Rules.DIRS
 const WIND_EASE := 0.4  # per second: how fast the trees turn to a new wind
 
@@ -30,6 +33,15 @@ var _wind := Vector2.ZERO
 var _wind_goal := Vector2.ZERO
 var _beach := PackedByteArray()  # per block, 1 where the art drew the coast as beach
 var _width := 0
+var _size := Vector2i.ZERO  # the board's size in blocks
+var facing := 0  # the view shown (facing.gd)
+var _dir := ""
+var _meta := {}
+var _water := Sprite2D.new()
+var _land := Sprite2D.new()
+var _tree_nodes: Array[Node] = []
+var _atlas: Texture2D
+var _occluders: Array = []  # [weakref to an occluder() material, behind]: retargeted by set_facing
 
 
 ## Folder of the bake of a map config (a file name in configs/maps/).
@@ -56,40 +68,76 @@ func load_map(dir: String, board: RefCounted, block: Vector2) -> String:
 		return "baked map %s has %s px blocks, the game uses %s" % [dir, meta.block_px, block]
 	margin = int(meta.margin)
 	_block = block
-	_depth = load(dir + "/depth.png")
-	_tree_depth = load(dir + "/tree_depth.png") if ResourceLoader.exists(dir + "/tree_depth.png") else null
+	_dir = dir
+	_meta = meta
 	_beach = PackedByteArray(meta.get("beach", []))
-	lighthouses = meta.get("lighthouses", [])
 	var coves: Array = meta.get("coves", [])
 	for k in coves.size():
 		_coves[Vector2i(coves[k][0], coves[k][1])] = k
 	if not coves.is_empty():
-		_cove_rocks = load(dir + "/cove_rocks.png")
 		_cove_cell = Vector2(meta.cove_cell[0], meta.cove_cell[1])
 		_cove_pivot = Vector2(meta.cove_pivot[0], meta.cove_pivot[1])
 	_width = board.width
-	var water := Sprite2D.new()
-	water.texture = load(dir + "/water.png")
-	water.centered = false
-	water.material = ShaderMaterial.new()
-	water.material.shader = WATER_SHADER
-	var land := Sprite2D.new()
-	land.texture = load(dir + "/land.png")
-	land.centered = false
+	_size = Vector2i(board.width, board.height)
+	_water.centered = false
+	_water.material = ShaderMaterial.new()
+	_water.material.shader = WATER_SHADER
+	_land.centered = false
 	position = -margin * block
 	overlay.position = margin * block
-	add_child(water)
+	add_child(_water)
 	add_child(overlay)
-	add_child(land)
+	add_child(_land)
 	if meta.has("trees"):
-		_add_trees(load(dir + "/trees.png"), meta)
+		_atlas = load(dir + "/trees.png")
+	_show_facing(0)
 	return ""
+
+
+## True if the bake has the views for every facing (older bakes have N only).
+func has_facings() -> bool:
+	return _meta.get("views", []).size() == SUFFIX.size() - 1
+
+
+## Shows the bake's view for facing f (0..3, facing.gd): water, land, trees,
+## cove rocks, the lighthouses' places, and every occluder() made so far
+## reads that view's depth. Does nothing if the bake lacks the view.
+func set_facing(f: int) -> void:
+	f = posmod(f, 4)
+	if f != facing and (f == 0 or has_facings()):
+		_show_facing(f)
+
+
+func _show_facing(f: int) -> void:
+	facing = f
+	var s := SUFFIX[f]
+	var view: Dictionary = _meta if f == 0 else _meta.views[f - 1]
+	_depth = load(_dir + "/depth%s.png" % s)
+	_tree_depth = load(_dir + "/tree_depth%s.png" % s) if ResourceLoader.exists(_dir + "/tree_depth%s.png" % s) else null
+	_water.texture = load(_dir + "/water%s.png" % s)
+	_land.texture = load(_dir + "/land%s.png" % s)
+	_cove_rocks = load(_dir + "/cove_rocks%s.png" % s) if not _coves.is_empty() else null
+	lighthouses = view.get("lighthouses", [])
+	for n in _tree_nodes:
+		n.queue_free()
+	_tree_nodes.clear()
+	if _atlas != null:
+		_add_trees(_atlas, view.trees)
+	var live: Array = []
+	for o: Array in _occluders:
+		var m: ShaderMaterial = o[0].get_ref()
+		if m != null:
+			m.set_shader_parameter("depth_tex", _tree_depth if o[1] and _tree_depth != null else _depth)
+			live.append(o)
+	_occluders = live
 
 
 ## The trees as sprites over the land (context section 39, I): one
 ## MultiMeshInstance2D per tenth of a row, at the z_index a boat in that row
 ## has, so boats, tents and trees sort by row; within one, far to near.
-func _add_trees(atlas: Texture2D, meta: Dictionary) -> void:
+## t: the view's trees, from map.json.
+func _add_trees(atlas: Texture2D, t: Array) -> void:
+	var meta := _meta
 	var cell := Vector2(meta.tree_cell[0], meta.tree_cell[1])
 	var pivot := Vector2(meta.tree_pivot[0], meta.tree_pivot[1])
 	_trees.shader = TREES_SHADER
@@ -106,7 +154,6 @@ func _add_trees(atlas: Texture2D, meta: Dictionary) -> void:
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
 	var quad := ArrayMesh.new()
 	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	var t: Array = meta.trees
 	var buckets := {}  # z_index: tree indices, far to near
 	for k in range(0, t.size(), 4):
 		buckets.get_or_add(maxi(1, int((float(t[k + 3]) - 0.5) * 10.0)), []).append(k)
@@ -128,6 +175,7 @@ func _add_trees(atlas: Texture2D, meta: Dictionary) -> void:
 		node.z_index = z
 		node.position = margin * _block  # the overlay's origin: world px
 		add_child(node)
+		_tree_nodes.append(node)
 
 
 ## The wind, from source w (0 = N): the trees ease round to lean away from
@@ -162,7 +210,7 @@ func cove_rocks(b: Vector2i) -> Sprite2D:
 	t.region = Rect2(Vector2(_coves[b] * _cove_cell.x, 0), _cove_cell)
 	s.texture = t
 	s.centered = false
-	s.position = (Vector2(b) + Vector2(0.5, 0.5)) * _block - _cove_pivot
+	s.position = (Facing.to_view(Vector2(b), facing, _size) + Vector2(0.5, 0.5)) * _block - _cove_pivot
 	return s
 
 
@@ -170,7 +218,7 @@ func cove_rocks(b: Vector2i) -> Sprite2D:
 ##
 ## Args:
 ##	at: The sprite's position in world pixels.
-##	board_y: Its board row, block centres at whole numbers.
+##	board_y: Its row in the view (facing.gd), block centres at whole numbers.
 ##	behind: The opposite: show only the parts land stands in front of.
 func occluder(at: Vector2, board_y: float, behind := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -179,6 +227,7 @@ func occluder(at: Vector2, board_y: float, behind := false) -> ShaderMaterial:
 	m.set_shader_parameter("depth_tex", _tree_depth if behind and _tree_depth != null else _depth)
 	m.set_shader_parameter("behind", behind)
 	move_occluder(m, at, board_y)
+	_occluders.append([weakref(m), behind])
 	return m
 
 

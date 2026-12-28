@@ -33,6 +33,12 @@ static var _beam_tex: Texture2D
 ##	lighthouses: From BakedMap.lighthouses: per lighthouse a dictionary with
 ##		"style" (0..4) and "lamp" (world px).
 func setup(lighthouses: Array) -> void:
+	for n in get_children():  # set up again for another facing (section 39, J)
+		n.queue_free()
+	_beams.clear()
+	_lamps.clear()
+	_halos.clear()
+	_periods.clear()
 	for h: Dictionary in lighthouses:
 		var at := Vector2(h.lamp[0], h.lamp[1])
 		var style := int(h.style)

@@ -36,7 +36,7 @@ var _goal := Vector2.ZERO
 
 ## Clouds over a map of `size` px (with a margin to drift in from), seeded.
 func setup(size: Vector2, seed_value: int) -> void:
-	_area = Rect2(-Vector2(300, 220), size + Vector2(600, 440))
+	resize(size)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var noise := FastNoiseLite.new()
@@ -51,6 +51,12 @@ func setup(size: Vector2, seed_value: int) -> void:
 		var shaded := shade(puffs(rng), noise)
 		var at := _area.position + Vector2(rng.randf() * _area.size.x, rng.randf() * _area.size.y)
 		_clouds.append([at, shaded[0], ImageTexture.create_from_image(shaded[1]), ImageTexture.create_from_image(shaded[2])])
+
+
+## The map's size in px changed (the view swung to a facing that swaps
+## its sides, section 39, J): the clouds wrap round the new area.
+func resize(size: Vector2) -> void:
+	_area = Rect2(-Vector2(300, 220), size + Vector2(600, 440))
 
 
 ## One cloud's circles, [offset, radius] in px about its middle: a few big

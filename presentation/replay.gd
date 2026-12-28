@@ -4,11 +4,13 @@ extends Node2D
 ## set by its setup, game number and player count, so nothing is saved.
 ##
 ## Controls: Space play/pause, Right/Left one turn, Up/Down speed, Z zoom
-## (whole board or close on the boat to move), Home back to the start.
+## (whole board or close on the boat to move), Home back to the start, Q and
+## E swing the camera a quarter turn (section 39, J).
 ## Command line, after `--`: the setup arguments (core/setup.gd), --game=K
 ## (rules and bot seed K, as in tools/rollout.gd), --players=4, --turn=N
 ## (start after N turns), --zoom=close, --pause, --grid=1 (the move grid
-## around the boat to move), --hover=H (preview heading H, 0 N .. 7 NW).
+## around the boat to move), --hover=H (preview heading H, 0 N .. 7 NW),
+## --facing=N|E|S|W (open with that side up).
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
@@ -22,6 +24,7 @@ const Daylight := preload("res://presentation/daylight.gd")
 const NightLights := preload("res://presentation/night_lights.gd")
 const Lighthouses := preload("res://presentation/lighthouses.gd")
 const Rules := preload("res://core/rules.gd")
+const Facing := preload("res://presentation/facing.gd")
 
 const BLOCK := BoardView.BLOCK
 const STEP_TIME := 0.6  # seconds per move at speed 1; a turn with no move is shorter
@@ -88,6 +91,9 @@ func _ready() -> void:
 		_hud.text = why
 		return
 	_view.add_child(_lights_ashore)
+	for arg in args:
+		if arg.begins_with("--facing="):
+			_view.set_facing(Facing.parse(arg.trim_prefix("--facing=")))
 	_lights_ashore.setup(_view.get("_baked").lighthouses)
 	for i in players:
 		_view.add_boat()
@@ -151,6 +157,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close = not _close
 		KEY_HOME:
 			_go(0)
+		KEY_Q, KEY_E:  # an instant swap; play fades (section 39, J)
+			_view.set_facing(_view.facing + (-1 if event.keycode == KEY_Q else 1))
+			_lights_ashore.setup(_view.get("_baked").lighthouses)
 	_show()
 
 
@@ -198,7 +207,7 @@ func _show() -> void:
 		if i == maxi(now.who, 0):
 			focus = at
 	var view := get_viewport_rect().size
-	var board_px := Vector2(_board.width, _board.height) * BLOCK
+	var board_px: Vector2 = _view.view_px()
 	if _close:
 		_view.scale = Vector2.ONE
 		_view.position = (view / 2 - focus).floor()
@@ -261,7 +270,7 @@ func _build_hud() -> void:
 func _draw_wind() -> void:
 	if _steps.is_empty():
 		return
-	WindRose.draw(_wind, Vector2(get_viewport_rect().size.x - WindRose.RADIUS - 10, WindRose.TOP + 8), _steps[_shown].wind)
+	WindRose.draw(_wind, Vector2(get_viewport_rect().size.x - WindRose.RADIUS - 10, WindRose.TOP + 8), _steps[_shown].wind, _view.facing)
 
 
 ## The boat to move next and where it is, for the grid and move preview.

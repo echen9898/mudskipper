@@ -10,8 +10,10 @@ extends Node2D
 ## move, + and - spend wind cards (the wind and the preview turn with them),
 ## and C makes camp if the move lands on a campsite. Under the night rule, at
 ## camp at night: Enter stays, T picks the trade (cards or a spinnaker), a
-## click breaks camp and sails on reefed. G shows every grid tile. Tab shows
-## the chart (section 28); a click on it looks there in the close view.
+## click breaks camp and sails on reefed. G shows every grid tile. Q and E
+## swing the camera a quarter turn (section 39, J: N, E, S or W at the top).
+## Tab shows the chart (section 28); a click on it looks there in the close
+## view.
 ## Command line, after `--`: the setup arguments (core/setup.gd), --players=N
 ## (default 4), --humans=M (default 1; seats 1 to M), --game=K (shuffle and
 ## bot seed; default random), and --aim=DX,DY (fix the mouse at this offset
@@ -20,7 +22,7 @@ extends Node2D
 ## left), --round=N (start at round N, for frame checks of dusk and night),
 ## --paused (open on the pause menu, for frame checks), --grid (open with
 ## every grid tile shown), --look=X,Y (open the close view on block X,Y, for
-## frame checks).
+## frame checks), --facing=N|E|S|W (open with that side up).
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
@@ -43,6 +45,7 @@ const Bots := preload("res://core/bots.gd")
 const Rules := preload("res://core/rules.gd")
 const SmoothZoom := preload("res://presentation/smooth_zoom.gd")
 const SeaFrame := preload("res://presentation/sea_frame.gd")
+const Facing := preload("res://presentation/facing.gd")
 
 const BLOCK := BoardView.BLOCK
 const STEP_TIME := 0.6  # seconds a boat takes to glide through one move
@@ -55,6 +58,7 @@ const ZOOMS := Vector2(0.5, 2.0)  # wheel zoom limits
 const HUD_TOP := 80.0  # screen px the round counters take at the top
 const HUD_BOTTOM := CardsHud.PANEL_H + 40.0  # screen px the cards (raised) and the prompt line take
 const POINTS: Array[String] = ["", "beat", "reach", "broad", "run"]  # points of sail, indexed like Rules.BLOCKS
+const SWING_FADE := 0.12  # seconds to fade out, and again in, as the camera swings
 
 var _pack := PackLoader.new()
 var _board: RefCounted
@@ -103,6 +107,8 @@ var _frame := SeaFrame.new()
 var _hop := {}  # the camera move under way: from, to, z0, fit, time; {} when still
 var _hop_u := 1.0  # progress through it, 0..1
 var _dragging := false
+var _fade := ColorRect.new()  # covers the swing between facings
+var _swinging := false
 
 
 func _ready() -> void:
@@ -180,7 +186,7 @@ func _ready() -> void:
 	_view.get("_baked").overlay.add_child(_wakes)  # above the water, under land and boats
 	_view.add_child(_lights_ashore)
 	_lights_ashore.setup(_view.get("_baked").lighthouses)
-	_frame.board_px = Vector2(_board.width, _board.height) * BLOCK
+	_frame.board_px = _view.view_px()
 	add_child(_frame)
 	_fit_limits()
 	var chart_layer := CanvasLayer.new()
@@ -191,6 +197,10 @@ func _ready() -> void:
 	_chart.visible = "--chart" in args
 	_pause.visible = "--paused" in args
 	_view.full_grid = "--grid" in args
+	for arg in args:
+		if arg.begins_with("--facing="):
+			_view.set_facing(Facing.parse(arg.trim_prefix("--facing=")))
+			_after_swing()
 	for i in players:
 		_view.add_boat()
 		_from.append(_game.players[i].pos)
@@ -202,7 +212,7 @@ func _ready() -> void:
 	for arg in args:
 		if arg.begins_with("--look="):
 			var xy := arg.trim_prefix("--look=").split(",")
-			_cam.position = (Vector2(float(xy[0]), float(xy[1])) + Vector2(0.5, 0.5)) * BLOCK
+			_cam.position = _view.px(Vector2(float(xy[0]), float(xy[1])))
 
 
 ## Starts building the bot, unless a game left a moment ago is still stopping
@@ -319,13 +329,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
 		_view.full_grid = not _view.full_grid
 		return
+	if event is InputEventKey and event.pressed and not event.echo and (event.keycode == KEY_Q or event.keycode == KEY_E) and not _chart.visible:
+		_swing(-1 if event.keycode == KEY_Q else 1)
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
 		_chart.visible = not _chart.visible
 		_show()
 		return
 	if _chart.visible:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_cam.position = (_chart.to_block(event.position) + Vector2(0.5, 0.5)) * BLOCK
+			_cam.position = _view.px(_chart.to_block(event.position))
 			_chart.visible = false
 			_show()
 		return
@@ -485,7 +498,50 @@ func _hand_off(i: int) -> void:
 
 
 func _boat_px(i: int) -> Vector2:
-	return (Vector2(_game.players[i].pos) + Vector2(0.5, 0.5)) * BLOCK
+	return _view.px(Vector2(_game.players[i].pos))
+
+
+## Q (turn = -1) or E (+1): swings the camera a quarter turn round the
+## board (section 39, J). The art differs per facing, so no spin: a quick
+## fade out, the swap, a fade in, the view staying on the same board point.
+func _swing(turn: int) -> void:
+	if _swinging or not _view.get("_baked").has_facings():
+		return
+	_swinging = true
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, SWING_FADE)
+	tw.tween_callback(func() -> void:
+		var at := _view.board_at(_cam.get_screen_center_position())
+		if _hop_u < 1.0:  # a camera move under way ends where it was going
+			at = _view.board_at(_hop.to)
+			_hop_u = 1.0
+			_cam.zoom = Vector2.ONE * _zoom.value
+		_view.set_facing(_view.facing + turn)
+		_after_swing()
+		_cam.position = _view.px(at)
+		_show())
+	tw.tween_property(_fade, "color:a", 0.0, SWING_FADE)
+	tw.tween_callback(func() -> void: _swinging = false)
+
+
+## What follows the view's facing besides the board view: the map's size
+## (the border, the camera's limits, the clouds), the lighthouses' lights,
+## the wakes (their old specks are in the old frame).
+func _after_swing() -> void:
+	_frame.board_px = _view.view_px()
+	_frame.queue_redraw()
+	_clouds.resize(_view.view_px())
+	_lights_ashore.setup(_view.get("_baked").lighthouses)
+	_wakes.clear()
+	_fit_limits()
+
+
+## The board heading the mouse aims at, from its offset from the boat's
+## block centre on screen (in blocks, as pick_heading), facing f; -1 with
+## the mouse on the boat.
+static func board_heading(screen: Vector2, f: int) -> int:
+	var h := pick_heading(screen)
+	return -1 if h < 0 else Facing.dir_index_to_board(h, f)
 
 
 ## Places the boats, the camera and the preview, and fills in the HUD.
@@ -525,7 +581,7 @@ func _show() -> void:
 	elif _t >= 1.0 and _hop_u >= 1.0 and who != _cam_seat and not g.is_over() and not g.must_pass():
 		_hand_off(who)
 	_update_preview()
-	_clouds.set_wind(g.wind)
+	_clouds.set_wind(Facing.dir_index_to_view(g.wind, _view.facing))
 	_view.set_wind(g.wind)
 	var tint := Daylight.tint(g.cfg, g.round_no)
 	_lights_ashore.set_dark(clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0))
@@ -541,8 +597,13 @@ func _show() -> void:
 			var slot: Vector2i = _view.beach_slot(g.players, j)
 			if g.players[j].place == 0 or slot != BoardView.NO_BLOCK:
 				_chart.boats.append([Vector2(g.players[j].pos if slot == BoardView.NO_BLOCK else slot), BoardView.SEAT_COLOURS[j]])
-		var half := get_viewport_rect().size / _cam.zoom.x / BLOCK / 2
-		_chart.look = Rect2(_cam.get_screen_center_position() / BLOCK - Vector2(0.5, 0.5) - half, half * 2)
+		# the close view's box on the north-up chart: its corners turned back
+		# to the board (section 39, J)
+		var half := get_viewport_rect().size / _cam.zoom.x / 2
+		var mid := _cam.get_screen_center_position()
+		var a := _view.board_at(mid - half)
+		var b := _view.board_at(mid + half)
+		_chart.look = Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (a - b).abs())
 		_chart.queue_redraw()
 	_fill_hud()
 
@@ -563,15 +624,15 @@ func _update_preview() -> void:
 		var path: Array = human_turn(_game, h, _spend, _raise, _camp)[1]
 		if not path.is_empty():
 			moves[h] = path
-	var centre := (Vector2(me) + Vector2(0.5, 0.5)) * BLOCK
+	var centre := _view.px(Vector2(me))
 	var mouse_px := _aim * BLOCK if _aim != Vector2.INF else _view.get_local_mouse_position() - centre
 	# the aiming circle reaches a block past the farthest landing, so a long
 	# move (a spinnaker run) can be aimed at its end
 	var reach := PICK_RADIUS
 	for path: Array in moves.values():
-		reach = maxf(reach, ((Vector2(path[-1] - me)) * BLOCK).length() * _cam.zoom.x + BLOCK.x * _cam.zoom.x)
+		reach = maxf(reach, (_view.px(Vector2(path[-1])) - centre).length() * _cam.zoom.x + BLOCK.x * _cam.zoom.x)
 	if mouse_px.length() * _cam.zoom.x <= reach:  # a circle on screen
-		_heading = pick_heading(mouse_px / BLOCK)
+		_heading = board_heading(mouse_px / BLOCK, _view.facing)
 	_legal = moves.has(_heading)
 	if _heading >= 0 and not _legal:
 		_view.illegal_at = me + Rules.DIRS[_heading]
@@ -741,6 +802,11 @@ func _build_hud() -> void:
 	_counters.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_counters.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_counters)
+	_fade.color = Color(Color("2f6383"), 0.0)  # the sea's colour, so the swing reads as a blink of water
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_fade)
+	layer.move_child(_fade, 0)  # under the prompt, the cards and the counters
 	var top := CanvasLayer.new()
 	top.layer = 3  # over the cards, counters and wind rose, so the pause dims them too
 	add_child(top)
@@ -749,4 +815,4 @@ func _build_hud() -> void:
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_cards)
 	layer.add_child(_wind)
-	_wind.draw.connect(func() -> void: if _game != null: WindRose.draw(_wind, Vector2(get_viewport_rect().size.x - WindRose.RADIUS - 10, WindRose.TOP + 8), (_game.wind + _spend) % 8))
+	_wind.draw.connect(func() -> void: if _game != null: WindRose.draw(_wind, Vector2(get_viewport_rect().size.x - WindRose.RADIUS - 10, WindRose.TOP + 8), (_game.wind + _spend) % 8, _view.facing))

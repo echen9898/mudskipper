@@ -35,6 +35,13 @@ func track(j: int, at: Vector2, blocks: int) -> void:
 		_bits.append([stern, -dir * 3.0, 0.0, life])
 
 
+## Forgets every trail: the view swung (section 39, J), so the old
+## positions are in another frame.
+func clear() -> void:
+	_last.clear()
+	_bits.clear()
+
+
 func _process(delta: float) -> void:
 	for b: Array in _bits:
 		b[0] += b[1] * delta

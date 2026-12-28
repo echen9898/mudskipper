@@ -21,9 +21,11 @@ const ARROW := Color("2f6fb0")
 
 ## Draws the rose centred at `at` on ci for wind w (a Rules.DIRS index, the
 ## direction the wind blows from). Leaves ci's draw transform reset.
-static func draw(ci: CanvasItem, at: Vector2, w: int) -> void:
+## facing: the camera's facing (presentation/facing.gd, 0 = north up): the
+## rose turns with it, so its fleur points to the board's north on screen.
+static func draw(ci: CanvasItem, at: Vector2, w: int, facing := 0) -> void:
 	var to := -Vector2(Rules.DIRS[w]).normalized()  # the wind blows away from its source
-	ci.draw_set_transform(at, 0.0, Vector2.ONE * SCALE)
+	ci.draw_set_transform(at, -facing * PI / 2.0, Vector2.ONE * SCALE)
 	ci.draw_circle(Vector2.ZERO, 30, Color(0, 0, 0, 0.35))
 	ci.draw_circle(Vector2.ZERO, 27, PAPER)
 	ci.draw_arc(Vector2.ZERO, 26, 0, TAU, 40, INK, 1.5)

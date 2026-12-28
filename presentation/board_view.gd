@@ -1,10 +1,13 @@
 extends Node2D
 ## The board as the replay viewer and the play scene both show it (context
 ## section 18): the baked map, the course, the move grid and preview, and the
-## boats. World pixels: block b's top-left corner at b * BLOCK.
+## boats. World pixels: block b's top-left corner at b * BLOCK, b as seen from
+## the camera's facing (context section 39, J): every piece goes through
+## px() and view(), board coordinates in, the facing's out (facing.gd).
 
 const BakedMap := preload("res://presentation/baked_map.gd")
 const Rules := preload("res://core/rules.gd")
+const Facing := preload("res://presentation/facing.gd")
 
 const BLOCK := Vector2(32, 18)  # a block on screen at zoom 1; the bake's block size
 ## per seat: the sprite's paint variant and a tint, so 4 boats tell apart
@@ -81,6 +84,9 @@ var ring_colour := Color.WHITE
 
 const NO_BLOCK := Vector2i(-1, -1)
 
+## the camera's facing, 0..3 = N, E, S, W at the top (facing.gd); set_facing()
+var facing := 0
+
 var _pack: RefCounted
 var _board: RefCounted
 var _baked: Node2D
@@ -105,6 +111,7 @@ var _buoys: Array[Node2D] = []
 ## the campsite tents, likewise, so beach behind a tent doesn't cover its
 ## pennant (section 39, D2)
 var _tents: Array[Node2D] = []
+var _rocks: Array[Node2D] = []  # the empty coves' shore rocks
 var _masks := {}  # cache: [size, fill, width] -> rounded-box mask texture
 var _pulse := 0.0  # seconds since the runway pulse last left the boat
 var _clock := 0.0  # seconds since start, for the ring
@@ -146,8 +153,9 @@ func _add_cove_rocks() -> void:
 	for b: Vector2i in empty_coves(_board):
 		var rocks: Sprite2D = _baked.cove_rocks(b)
 		if rocks != null:
-			rocks.z_index = int(b.y * 10) - 8
+			rocks.z_index = int(view(Vector2(b)).y * 10) - 8
 			add_child(rocks)
+			_rocks.append(rocks)
 
 
 ## The board's coves that are not campsites (section 39, H): the voyage
@@ -168,10 +176,11 @@ static func empty_coves(board: RefCounted) -> Array[Vector2i]:
 func _add_tents() -> void:
 	for k in _board.campsites.size():
 		var b: Vector2i = _board.campsites[k].pos
+		var row := view(Vector2(b)).y
 		var n := Node2D.new()
-		n.position = (Vector2(b) + Vector2(0.5, 0.5)) * BLOCK
-		n.z_index = int(b.y * 10) - 5
-		n.material = _baked.occluder(n.position, b.y)
+		n.position = px(Vector2(b))
+		n.z_index = int(row * 10) - 5
+		n.material = _baked.occluder(n.position, row)
 		n.draw.connect(func() -> void: draw_tent(n, Vector2.ZERO, closed_sites.has(k)))
 		add_child(n)
 		_tents.append(n)
@@ -180,7 +189,7 @@ func _add_tents() -> void:
 		var ghost := Node2D.new()
 		ghost.position = n.position
 		ghost.z_index = GHOST_Z  # over the trees, which are sprites now
-		ghost.material = _baked.occluder(n.position, b.y, true)
+		ghost.material = _baked.occluder(n.position, row, true)
 		ghost.draw.connect(func() -> void: draw_tent_ghost(ghost, Vector2.ZERO, closed_sites.has(k)))
 		add_child(ghost)
 		_tents.append(ghost)
@@ -196,12 +205,12 @@ func _add_buoys() -> void:
 			continue  # a mark's two gate legs: drawn once, at the second
 		if m.x < 0 and l == _board.legs.size() - 1 or m.x < 0 and l == 0 and _board.legs[l].size() == 1:
 			continue  # a start or finish square, or an old finish area: _draw_overlay()
-		var centre := (Vector2(m) + Vector2(0.5, 0.62)) * BLOCK
-		var row := float(m.y)
+		var centre := px(Vector2(m)) + Vector2(0, 0.12) * BLOCK
+		var row := view(Vector2(m)).y
 		if m.x < 0:  # a leg with no mark (no map has one today): its area's middle
 			centre = Vector2.ZERO
 			for b: Vector2i in _board.legs[l]:
-				centre += (Vector2(b) + Vector2(0.5, 0.5)) * BLOCK / _board.legs[l].size()
+				centre += px(Vector2(b)) / _board.legs[l].size()
 			row = centre.y / BLOCK.y - 0.5
 		var n := Node2D.new()
 		n.position = centre.round()
@@ -273,11 +282,18 @@ func add_boat() -> void:
 ##		lowers the sails, then the hull turns to `face`; leaving it hoists them.
 ##	face: The way a resting boat points, a block offset (zero: as it is).
 func place_boat(i: int, a: Vector2, b: Vector2, t: float, shown: bool, wind: int = 0, spin: bool = false, luff: bool = false, rest: String = "", face: Vector2 = Vector2.ZERO) -> Vector2:
+	# the sheets are drawn for screen headings: work in the view (facing.gd)
+	var board_b := b
+	var board_face := face
+	a = view(a)
+	b = view(b)
+	face = Facing.dir_to_view(face, facing)
+	wind = Facing.dir_index_to_view(wind, facing)
 	var h: float = 0.0 if _goal[i] == null else _goal[i][0]
 	if rest != "" and face != Vector2.ZERO:
 		h = fposmod(snappedf(rad_to_deg(atan2(face.x, -face.y)), 22.5), 360.0)
 	elif a != b:
-		# 0 bow north (up the screen), 90 east, in 22.5-degree steps
+		# 0 bow up the screen, 90 right, in 22.5-degree steps
 		h = fposmod(snappedf(rad_to_deg(atan2(b.x - a.x, a.y - b.y)), 22.5), 360.0)
 	var off := wrapf(h - wind * 45.0, -180.0, 180.0)
 	if _goal[i] == null:
@@ -302,10 +318,10 @@ func place_boat(i: int, a: Vector2, b: Vector2, t: float, shown: bool, wind: int
 			_goal[i] = frames[1]
 	var p := a.lerp(b, smoothstep(0.0, 1.0, t))
 	# boats on beach slots sit pulled up towards the sand (context section 33)
-	var nudge := _beach_nudge(a).lerp(_beach_nudge(b), smoothstep(0.0, 1.0, t))
+	var nudge := _beach_nudge(a).lerp(_beach_nudge(b), smoothstep(0.0, 1.0, t))  # a and b in the view
 	# camped with beach behind: pulled up it once turned nose in; with rock
 	# behind: afloat at anchor (context section 33, item 3)
-	var camp_beach: bool = rest == "camp" and face != Vector2.ZERO and _baked.is_beach(Vector2i(b.round()) + Vector2i(face.round()))
+	var camp_beach: bool = rest == "camp" and face != Vector2.ZERO and _baked.is_beach(Vector2i(board_b.round()) + Vector2i(board_face.round()))
 	if camp_beach:
 		_haul_dir[i] = face.normalized()
 	_haul_goal[i] = 1.0 if camp_beach and _queue[i].is_empty() else 0.0
@@ -336,7 +352,7 @@ func place_boat(i: int, a: Vector2, b: Vector2, t: float, shown: bool, wind: int
 	# only BEACH_LIFT rows further south, easing in with the nudge
 	var row := p.y + BEACH_LIFT * minf(nudge.length() / CAMP_HAUL, 1.0)
 	_baked.move_occluder(s.material, at, row)
-	_drawn[i] = [Vector2i(b.round()), p, row]
+	_drawn[i] = [Vector2i(board_b.round()), p, row]
 	_labels[i].position = at + Vector2(-8, -42)
 	_labels[i].visible = shown
 	return at
@@ -410,10 +426,70 @@ func camp_on_beach(site: int) -> bool:
 	return _baked.is_beach(s.pos + Rules.DIRS[s.land_dir])
 
 
-## The draw offset, in blocks, of a boat resting at v: towards the sand on a
-## beach slot, zero anywhere else.
+## The draw offset, in view blocks, of a boat resting at view block v:
+## towards the sand on a beach slot, zero anywhere else.
 func _beach_nudge(v: Vector2) -> Vector2:
-	return Vector2(_board.beach_land) * BEACH_NUDGE if _board.beach.has(Vector2i(v.round())) else Vector2.ZERO
+	var b := Vector2i(Facing.to_board(v, facing, _size()).round())
+	return Facing.dir_to_view(Vector2(_board.beach_land), facing) * BEACH_NUDGE if _board.beach.has(b) else Vector2.ZERO
+
+
+## The board's size in blocks.
+func _size() -> Vector2i:
+	return Vector2i(_board.width, _board.height)
+
+
+## Board block p (centres at whole numbers, fractions allowed) in the
+## camera's facing: its view block (facing.gd).
+func view(p: Vector2) -> Vector2:
+	return Facing.to_view(p, facing, _size())
+
+
+## Board block p's centre in world px, in the camera's facing.
+func px(p: Vector2) -> Vector2:
+	return (view(p) + Vector2(0.5, 0.5)) * BLOCK
+
+
+## The board block (fractional) under world px `at`: px()'s inverse.
+func board_at(at: Vector2) -> Vector2:
+	return Facing.to_board(at / BLOCK - Vector2(0.5, 0.5), facing, _size())
+
+
+## A board offset in blocks as an offset in world px, in the facing.
+func dir_px(d: Vector2) -> Vector2:
+	return Facing.dir_to_view(d, facing) * BLOCK
+
+
+## The board's size in world px as the facing shows it.
+func view_px() -> Vector2:
+	return Vector2(Facing.view_size(facing, _size())) * BLOCK
+
+
+## Swings the view to facing f (0..3): the baked map's view for it, then
+## every course marker placed again; boats keep their headings on the
+## board (their screen headings turn) and are placed by the next
+## place_boat(). Does nothing if the bake has no views for other facings.
+func set_facing(f: int) -> void:
+	f = posmod(f, 4)
+	if f == facing or not (f == 0 or _baked.has_facings()):
+		return
+	var turn := f - facing
+	for i in _goal.size():
+		if _goal[i] != null:
+			_goal[i][0] = fposmod(_goal[i][0] - 90.0 * turn, 360.0)
+		_queue[i].clear()
+		_haul_dir[i] = Facing.dir_to_view(Facing.dir_to_board(_haul_dir[i], facing), f)
+		_anchor[i].set_meta("heading", -1.0)  # redrawn at the new heading
+	facing = f
+	_baked.set_facing(f)
+	for n in _buoys + _tents + _rocks:
+		n.queue_free()
+	_buoys.clear()
+	_tents.clear()
+	_rocks.clear()
+	_add_buoys()
+	_add_tents()
+	_add_cove_rocks()
+	redraw()
 
 
 ## The beach slot a finished boat is drawn on (context section 33): in
@@ -571,7 +647,7 @@ func _place_ring() -> void:
 	_ring.visible = ring_at != NO_BLOCK
 	if not _ring.visible:
 		return
-	var p := Vector2(ring_at)
+	var p := view(Vector2(ring_at))
 	var row := p.y
 	for d: Array in _drawn:
 		if d[0] == ring_at:
@@ -599,7 +675,7 @@ func _draw_ring() -> void:
 
 ## The wind, from source w (0 = N): the trees sway away from it.
 func set_wind(w: int) -> void:
-	_baked.set_wind(w)
+	_baked.set_wind(Facing.dir_index_to_view(w, facing))
 
 
 ## Redraws the course, grid and preview (after changing them).
@@ -685,12 +761,12 @@ func _draw_overlay() -> void:
 				if a > 0.0 and _board.is_open(b):
 					_box(o, b, 2, Color(1, 1, 1, a), 0)
 	for b in shadows:  # outlined and hatched, not filled: a solid patch read as the boat's cast shadow (section 39, D3)
-		o.draw_texture(_hatch(Vector2i(BLOCK) - Vector2i(2, 2)), Vector2(b) * BLOCK + Vector2(1, 1), SHADOW)
+		o.draw_texture(_hatch(Vector2i(BLOCK) - Vector2i(2, 2)), view(Vector2(b)) * BLOCK + Vector2(1, 1), SHADOW)
 	_line_squares(o)
 	for l in _board.legs.size():
 		var centre := Vector2.ZERO
 		for b: Vector2i in _board.legs[l]:
-			centre += (Vector2(b) + Vector2(0.5, 0.5)) * BLOCK / _board.legs[l].size()
+			centre += px(Vector2(b)) / _board.legs[l].size()
 		if _board.first_gate(l) or _board.gate_mark(l).x >= 0:
 			continue  # marks are their own nodes: _add_buoys()
 		if (l == 0 or l == _board.legs.size() - 1) and _board.legs[l].size() == 1:
@@ -700,7 +776,7 @@ func _draw_overlay() -> void:
 	# the line ends beside a start or finish square stay closed but aren't
 	# drawn: the approach tiles show the way in (context section 31)
 	for a: Vector2i in _board.anchors:
-		draw_luck(o, (Vector2(a) + Vector2(0.5, 0.5)) * BLOCK)
+		draw_luck(o, px(Vector2(a)))
 	var lit: Array = moves[hovered] if hovered >= 0 else []
 	if lit != _pulsed:
 		_pulsed = lit
@@ -789,17 +865,17 @@ func _line_squares(o: Node2D) -> void:
 	var font := ThemeDB.fallback_font
 	for e: Array in shown:
 		var q: Vector2i = e[0]
-		var mid := (Vector2(q) + Vector2(0.5, 0.5)) * BLOCK
+		var mid := px(Vector2(q))
 		for b in _board.approaches(q):
 			_box(o, b, 2, LINE_GREEN, 2)
-			var c := (Vector2(b) + Vector2(0.5, 0.5)) * BLOCK
+			var c := px(Vector2(b))
 			var u := (mid - c).normalized()
 			var tip := c + u * 7.0
 			o.draw_line(c - u * 5.0, tip - u * 3.0, LINE_GREEN, 2.0, true)
 			o.draw_colored_polygon(PackedVector2Array([tip, tip - u * 5.0 + u.orthogonal() * 3.5, tip - u * 5.0 - u.orthogonal() * 3.5]), LINE_GREEN)
 		_box(o, q, 2, LINE_GREEN, 0)
 		var w := font.get_string_size(e[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		var at := Vector2(mid.x - w / 2.0, Vector2(q).y * BLOCK.y - 3.0)
+		var at := Vector2(mid.x - w / 2.0, view(Vector2(q)).y * BLOCK.y - 3.0)
 		o.draw_string_outline(font, at, e[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.7))
 		o.draw_string(font, at, e[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
@@ -818,11 +894,11 @@ func _finish_flag(o: Node2D, c: Vector2) -> void:
 	o.draw_set_transform(Vector2.ZERO)
 
 
-## A rounded box in block b, inset by `inset` px on every side: filled if
-## width is 0, else an outline `width` px thick.
+## A rounded box in board block b, inset by `inset` px on every side: filled
+## if width is 0, else an outline `width` px thick.
 func _box(o: Node2D, b: Vector2i, inset: int, c: Color, width: int) -> void:
 	var size := Vector2i(BLOCK) - Vector2i(inset, inset) * 2
-	o.draw_texture(_mask(size, width), Vector2(b) * BLOCK + Vector2(inset, inset), c)
+	o.draw_texture(_mask(size, width), view(Vector2(b)) * BLOCK + Vector2(inset, inset), c)
 
 
 ## A white rounded-box mask, rasterised by testing each pixel centre against
