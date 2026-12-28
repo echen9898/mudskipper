@@ -26,6 +26,7 @@ const Daylight := preload("res://presentation/daylight.gd")
 const Launch := preload("res://presentation/launch.gd")
 const PixelButton := preload("res://presentation/ui/pixel_button.gd")
 const NightLights := preload("res://presentation/night_lights.gd")
+const Clouds := preload("res://presentation/clouds.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
 const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
@@ -55,6 +56,7 @@ var _humans := 1
 var _view := BoardView.new()
 var _chart := ChartView.new()
 var _hud := Label.new()
+var _clouds := Clouds.new()  # drifting with the wind
 var _lamps := NightLights.new()  # lanterns, campfires, anchor lights
 var _light := CanvasModulate.new()  # dusk and night over the board (Daylight)
 var _pause := Control.new()  # Esc: Resume, Save, Main menu (item 17)
@@ -142,6 +144,8 @@ func _ready() -> void:
 	_title = "%s, game %d, %d players (%d human)" % [setup.describe(), game_no, players, _humans]
 	add_child(_view)
 	_view.add_child(_lamps)  # boat positions are in the view's space
+	_view.add_child(_clouds)
+	_clouds.setup(Vector2(_board.width, _board.height) * BLOCK, game_no)
 	var why: String = _view.load_board(_board, _pack, setup.names.map)
 	if why != "":
 		_hud.text = why
@@ -451,6 +455,7 @@ func _show() -> void:
 	elif _t >= 1.0 and _hop_u >= 1.0 and who != _cam_seat and not g.is_over() and not g.must_pass():
 		_hand_off(who)
 	_update_preview()
+	_clouds.set_wind(g.wind)
 	var tint := Daylight.tint(g.cfg, g.round_no)
 	_lamps.set_dark(clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0))
 	_light.color = _light.color.lerp(tint, minf(1.0, get_process_delta_time() * 1.5)) if _light.is_inside_tree() else tint

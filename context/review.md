@@ -90,3 +90,7 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **What:** the bots count each anchor a move passes as worth the deck's average card (v3 0.83, v4 0.72 rounds); they now play Full moon (worth +3.2 rounds under v4). v4's voyage has 12 anchors (was 6). Cards drawn per boat on v3: 0.4 → 0.7 with the bonus → 1.7 with 12 anchors.
 - **Calls made alone:** the bonus is in the turn search only (bots take anchors near their path, they don't plan detours two moves ahead); 12 anchors.
 - **Judge:** whether 12 anchors look too many; Full moon and Lobster pot are the biggest swings (+3.2 / −3.7 rounds).
+
+## Item 18: clouds
+- **What:** `presentation/clouds.gd`: 6 soft clouds (clusters of translucent circles, a faint shadow on the sea) drifting with the wind, easing round when it shifts, wrapping round the map; seeded per game. In play (follows the game's wind) and on the home page (from the west).
+- **Judge:** they are smooth, not pixel-snapped: say if you want them dithered/pixelated to match the art, fewer, slower, or more opaque.

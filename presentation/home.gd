@@ -11,6 +11,7 @@ const Setup := preload("res://core/setup.gd")
 const BalloonTitle := preload("res://presentation/ui/balloon_title.gd")
 const PixelButton := preload("res://presentation/ui/pixel_button.gd")
 const Launch := preload("res://presentation/launch.gd")
+const Clouds := preload("res://presentation/clouds.gd")
 
 var _pack := PackLoader.new()
 var _view := BoardView.new()
@@ -28,6 +29,10 @@ func _ready() -> void:
 		if _view.load_board(board, _pack, setup.names.map) == "":
 			_span = Vector2(board.width, board.height) * BoardView.BLOCK
 			_centre = _span * 0.5
+			var sky := Clouds.new()
+			_view.add_child(sky)
+			sky.setup(_span, 3)
+			sky.set_wind(6)  # from the west
 			_view.get("_baked").overlay.visible = false  # no tents, anchors or start line behind the menu
 	_cam.zoom = Vector2.ONE * 1.25
 	add_child(_cam)
