@@ -133,7 +133,33 @@ func load_board(board: RefCounted, pack: RefCounted, map_name: String) -> String
 	add_child(_ring)
 	_add_buoys()
 	_add_tents()
+	_add_cove_rocks()
 	return ""
+
+
+## Shore rocks over every cove the voyage leaves empty (section 39, H), so
+## only real campsites read as places to land. Sorted a row's worth under
+## the boats and tents of the cove's row: a boat in the empty notch is in
+## front of its back shore.
+func _add_cove_rocks() -> void:
+	for b: Vector2i in empty_coves(_board):
+		var rocks: Sprite2D = _baked.cove_rocks(b)
+		if rocks != null:
+			rocks.z_index = int(b.y * 10) - 8
+			add_child(rocks)
+
+
+## The board's coves that are not campsites (section 39, H): the voyage
+## left them empty, so they get shore rocks.
+static func empty_coves(board: RefCounted) -> Array[Vector2i]:
+	var sites := {}
+	for s: RefCounted in board.campsites:
+		sites[s.pos] = true
+	var out: Array[Vector2i] = []
+	for b: Vector2i in board.coves:
+		if not sites.has(b):
+			out.append(b)
+	return out
 
 
 ## One node per campsite tent, sorted half a row under the boats of its row:

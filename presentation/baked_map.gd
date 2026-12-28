@@ -13,6 +13,11 @@ var margin := 0
 ## the baked lighthouses (tools/bake_map.py): per one, "style" 0..4 and
 ## "lamp" and "foot" in world px
 var lighthouses: Array = []
+## per cove block, its index in cove_rocks.png (section 39, H)
+var _coves := {}
+var _cove_rocks: Texture2D
+var _cove_cell := Vector2.ZERO
+var _cove_pivot := Vector2.ZERO
 var overlay := Node2D.new()  # draw the grid here: between water and land
 var _block := Vector2.ZERO
 var _depth: Texture2D
@@ -47,6 +52,13 @@ func load_map(dir: String, board: RefCounted, block: Vector2) -> String:
 	_depth = load(dir + "/depth.png")
 	_beach = PackedByteArray(meta.get("beach", []))
 	lighthouses = meta.get("lighthouses", [])
+	var coves: Array = meta.get("coves", [])
+	for k in coves.size():
+		_coves[Vector2i(coves[k][0], coves[k][1])] = k
+	if not coves.is_empty():
+		_cove_rocks = load(dir + "/cove_rocks.png")
+		_cove_cell = Vector2(meta.cove_cell[0], meta.cove_cell[1])
+		_cove_pivot = Vector2(meta.cove_pivot[0], meta.cove_pivot[1])
 	_width = board.width
 	var water := Sprite2D.new()
 	water.texture = load(dir + "/water.png")
@@ -68,6 +80,23 @@ func load_map(dir: String, board: RefCounted, block: Vector2) -> String:
 func is_beach(b: Vector2i) -> bool:
 	var k := b.y * _width + b.x
 	return b.x >= 0 and b.x < _width and k >= 0 and k < _beach.size() and _beach[k] == 1
+
+
+## The baked pile of shore rocks for cove block b (section 39, H), placed in
+## world pixels, for a cove the voyage leaves empty; null if b has none. Its
+## pixels are already hidden where land stands in front (the bake drew them
+## in 3D), so it needs no occluder.
+func cove_rocks(b: Vector2i) -> Sprite2D:
+	if not _coves.has(b):
+		return null
+	var s := Sprite2D.new()
+	var t := AtlasTexture.new()
+	t.atlas = _cove_rocks
+	t.region = Rect2(Vector2(_coves[b] * _cove_cell.x, 0), _cove_cell)
+	s.texture = t
+	s.centered = false
+	s.position = (Vector2(b) + Vector2(0.5, 0.5)) * _block - _cove_pivot
+	return s
 
 
 ## A material that hides a sprite where land stands in front of it.

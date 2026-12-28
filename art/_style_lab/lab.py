@@ -251,32 +251,41 @@ def rock_tris(f: Field, h: np.ndarray, seed: int = 9, force: np.ndarray | None =
 			if rng.random() > p:
 				continue
 			cx, cy = f.x[j, i] + rng.uniform(-0.2, 0.2), f.y[j, i] + rng.uniform(-0.2, 0.2)
-			r = rng.uniform(0.25, 0.75) * (1.0 if sd < 0 else 0.7)
-			tall = r * rng.uniform(0.7, 1.4)
-			z0 = min(h[j, i], 0.0) - 0.3
-			top = max(h[j, i], 0.0) + tall
-			stretch, turn = rng.uniform(1.0, 1.8), rng.uniform(0, np.pi)
-			n = int(rng.integers(5, 8))
-			a = np.sort(rng.uniform(0, 2 * np.pi, n)) if rng.random() < 0.5 else np.linspace(0, 2 * np.pi, n, endpoint=False) + rng.uniform(0, 1)
-			def ring(rad: float, z: float) -> list[tuple]:
-				out = list()
-				for ak in a:
-					u, v = rad * stretch * np.cos(ak) * rng.uniform(0.85, 1.15), rad * np.sin(ak) * rng.uniform(0.85, 1.15)
-					out.append((cx + u * np.cos(turn) - v * np.sin(turn), cy + u * np.sin(turn) + v * np.cos(turn), z))
-				return out
-			base, mid = ring(r, z0), ring(r * 0.75, z0 + (top - z0) * 0.7)
-			apex = (cx + rng.uniform(-0.1, 0.1) * r, cy + rng.uniform(-0.1, 0.1) * r, top)
-			for k in range(n):
-				q = (k + 1) % n
-				tris.append((base[k], base[q], mid[q], "granite"))
-				tris.append((base[k], mid[q], mid[k], "granite"))
-				tris.append((mid[k], mid[q], apex, "granite"))
+			tris += boulder(rng, cx, cy, rng.uniform(0.25, 0.75) * (1.0 if sd < 0 else 0.7), h[j, i])
 	return tris
 
 
-def land_mesh(f: Field, h: np.ndarray, parts: np.ndarray, force: np.ndarray | None = None) -> Mesh:
+def boulder(rng: np.random.Generator, cx: float, cy: float, r: float, ground: float) -> list[tuple]:
+	'''One low-poly granite boulder of radius r (m) at plane point (cx, cy):
+	a jittered, sometimes stretched two-ring dome from below the water or
+	ground (height `ground` there) to its rounded top.'''
+	tall = r * rng.uniform(0.7, 1.4)
+	z0 = min(ground, 0.0) - 0.3
+	top = max(ground, 0.0) + tall
+	stretch, turn = rng.uniform(1.0, 1.8), rng.uniform(0, np.pi)
+	n = int(rng.integers(5, 8))
+	a = np.sort(rng.uniform(0, 2 * np.pi, n)) if rng.random() < 0.5 else np.linspace(0, 2 * np.pi, n, endpoint=False) + rng.uniform(0, 1)
+	def ring(rad: float, z: float) -> list[tuple]:
+		out = list()
+		for ak in a:
+			u, v = rad * stretch * np.cos(ak) * rng.uniform(0.85, 1.15), rad * np.sin(ak) * rng.uniform(0.85, 1.15)
+			out.append((cx + u * np.cos(turn) - v * np.sin(turn), cy + u * np.sin(turn) + v * np.cos(turn), z))
+		return out
+	base, mid = ring(r, z0), ring(r * 0.75, z0 + (top - z0) * 0.7)
+	apex = (cx + rng.uniform(-0.1, 0.1) * r, cy + rng.uniform(-0.1, 0.1) * r, top)
+	tris = list()
+	for k in range(n):
+		q = (k + 1) % n
+		tris.append((base[k], base[q], mid[q], "granite"))
+		tris.append((base[k], mid[q], mid[k], "granite"))
+		tris.append((mid[k], mid[q], apex, "granite"))
+	return tris
+
+
+def land_mesh(f: Field, h: np.ndarray, parts: np.ndarray, force: np.ndarray | None = None, rocks: list[tuple] | None = None) -> Mesh:
 	'''Height field to a mesh; steep cells are bare granite, low ones weedy.
-	force: optional forced beach weight, as for vary_shore() (no rocks there).'''
+	force: optional forced beach weight, as for vary_shore() (no rocks there).
+	rocks: optional extra boulder triangles (boulder()) to add.'''
 	step = BLOCK_M / FINE
 	cell = lambda a: (a[:-1, :-1] + a[1:, 1:] + a[:-1, 1:] + a[1:, :-1]) / 4
 	slope = np.maximum(np.abs(np.diff(h, axis=1))[:-1], np.abs(np.diff(h, axis=0))[:, :-1]) / step
@@ -287,7 +296,7 @@ def land_mesh(f: Field, h: np.ndarray, parts: np.ndarray, force: np.ndarray | No
 	cp = np.where((ch < WET_M) & (cp == "beach"), "wetsand", cp)
 	cp = np.where((ch < WET_M) & (cp == "meadow"), "rockweed", cp)
 	# rows run far to near; heightfield_tris wants ascending y, so flip
-	tris = heightfield_tris(f.x[0], f.y[::-1, 0], h[::-1], cp[::-1]) + rock_tris(f, h, force=force)
+	tris = heightfield_tris(f.x[0], f.y[::-1, 0], h[::-1], cp[::-1]) + rock_tris(f, h, force=force) + (rocks or [])
 	return Mesh(tris=tris, lines=list(), yaw=np.pi / 2, roll=0.0, tone_steps=(0.45, 0.85), outline_step=0.6, waterline_parts={"granite", "beach", "meadow", "forest", "rockweed", "wetsand", "slab"})
 
 

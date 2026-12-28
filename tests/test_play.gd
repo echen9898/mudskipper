@@ -136,6 +136,29 @@ func test_boards_are_built_once_per_run() -> void:
 	Launch.join_all()
 
 
+func test_empty_coves_get_their_baked_rocks() -> void:
+	var Launch := preload("res://presentation/launch.gd")
+	var Setup := preload("res://core/setup.gd")
+	var BakedMap := preload("res://presentation/baked_map.gd")
+	var board: RefCounted = Launch.board_for(Setup.named("standard"))
+	var empty := BoardView.empty_coves(board)
+	var used := 0
+	for s: RefCounted in board.campsites:
+		used += 1 if board.coves.has(s.pos) else 0
+	check(not empty.is_empty() and empty.size() == board.coves.size() - used, "every cove that isn't a campsite, and only those: %d of %d" % [empty.size(), board.coves.size()])
+	var baked := BakedMap.new()
+	check(baked.load_map(BakedMap.dir_for("circuit_1"), board, BoardView.BLOCK) == "", "the standard map's bake loads")
+	var piles := 0
+	for b: Vector2i in board.coves:
+		var s: Sprite2D = baked.cove_rocks(b)
+		piles += 1 if s != null else 0
+		if s != null:
+			s.free()
+	check(piles == board.coves.size(), "the bake has a rock pile for every cove: %d of %d" % [piles, board.coves.size()])
+	check(baked.cove_rocks(Vector2i(0, 0)) == null, "and none off the coves")
+	baked.free()
+
+
 func test_continue_picks_the_newest_save_slot() -> void:
 	var Launch := preload("res://presentation/launch.gd")
 	var dir := "user://test_saves/"

@@ -33,7 +33,10 @@ func _initialize() -> void:
 	var sand := []
 	for s: Vector2i in b.beach:
 		sand.append([s.x + b.beach_land.x, s.y + b.beach_land.y])
-	var data := {"beach": sand, "config_seed": cfg.seed_value, "seed": b.get_meta("seed"), "width": b.width, "height": b.height, "land": Array(b.land), "marks": marks, "start_blocks": starts}
+	var coves := []
+	for c: Vector2i in b.coves:
+		coves.append([c.x, c.y])
+	var data := {"beach": sand, "coves": coves, "config_seed": cfg.seed_value, "seed": b.get_meta("seed"), "width": b.width, "height": b.height, "land": Array(b.land), "marks": marks, "start_blocks": starts}
 	var f := FileAccess.open(out, FileAccess.WRITE)
 	f.store_string(JSON.stringify(data))
 	f.close()

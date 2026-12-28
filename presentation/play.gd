@@ -19,7 +19,8 @@ extends Node2D
 ## chart), --debug (show the setup line and the scrolling event log, bottom
 ## left), --round=N (start at round N, for frame checks of dusk and night),
 ## --paused (open on the pause menu, for frame checks), --grid (open with
-## every grid tile shown).
+## every grid tile shown), --look=X,Y (open the close view on block X,Y, for
+## frame checks).
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
@@ -198,6 +199,10 @@ func _ready() -> void:
 	add_child(_cam)
 	_cam_seat = _game.current
 	_cam.position = _boat_px(_cam_seat)
+	for arg in args:
+		if arg.begins_with("--look="):
+			var xy := arg.trim_prefix("--look=").split(",")
+			_cam.position = (Vector2(float(xy[0]), float(xy[1])) + Vector2(0.5, 0.5)) * BLOCK
 
 
 ## Starts building the bot, unless a game left a moment ago is still stopping
