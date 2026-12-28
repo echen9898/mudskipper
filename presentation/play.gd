@@ -120,6 +120,7 @@ func _ready() -> void:
 	var players := 4
 	var game_no := randi() % 100000
 	var start_round := 1
+	var hand := PackedStringArray()
 	for arg in args:
 		if arg.begins_with("--players="):
 			players = int(arg.trim_prefix("--players="))
@@ -129,6 +130,8 @@ func _ready() -> void:
 			game_no = int(arg.trim_prefix("--game="))
 		elif arg.begins_with("--round="):
 			start_round = int(arg.trim_prefix("--round="))
+		elif arg.begins_with("--hand="):
+			hand = arg.trim_prefix("--hand=").split(",")
 		elif arg == "--debug":
 			_log.visible = true
 		elif arg.begins_with("--aim="):
@@ -148,6 +151,10 @@ func _ready() -> void:
 	setup.rules.seed_value = game_no
 	_game = Game.new(_board, setup.rules, players)
 	_game.round_no = start_round  # --round: frame checks at dusk or night
+	if hand.size() >= 2:  # --hand=W,S: every boat's wind cards and spinnakers, for frame checks
+		for p: RefCounted in _game.players:
+			p.wind_cards = int(hand[0])
+			p.spinnakers = int(hand[1])
 	if not saved.is_empty():
 		_game.load_state(saved.state)
 	# bot 1 (the solver) when the rules fit it, as tools/rollout.gd picks.

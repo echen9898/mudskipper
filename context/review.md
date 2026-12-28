@@ -140,3 +140,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --grid` (or press G).
 - **Calls made alone:** the G key; outlines rather than filled boxes (filled boxes tinted the whole sea); land blocks are not drawn over the land; works on any turn but not in the chart view; the prompt line doesn't mention G (it's already long).
 - **Judge:** the outline strength (22% white); whether land blocks should show too.
+
+## Second run (section 39), C1: spinnaker icon as a sail, stacked
+- **What:** the cards HUD's spinnakers are now little side-on sails: a dark mast and a bellied half-balloon sail in yellow, red, white and yellow bands (the camp is an A-frame tent; these have no point at the top or a flat base). One sail per spinnaker held, fanned: the front one on the left, each one behind peeking out 8 px to the right; the label reads "N spin". A spinnaker being flown counts as one more sail at the front of the stack with a white outline; with none at all, a faint outline sail holds the place. New frame-check flag `--hand=W,S` (every boat gets W wind cards and S spinnakers).
+- **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --hand=5,3` (try `--hand=0,0` and `--hand=2,1`).
+- **Calls made alone:** side view rather than a front-on "parachute" spinnaker (front-on read as a hot-air balloon at this size); stripes for the classic spinnaker look; the flown one shown in the stack (before, the stack skipped it, so a boat flying its last spinnaker showed nothing).
+- **Judge:** whether it reads as a sail at a glance; the fan spacing; the colours.

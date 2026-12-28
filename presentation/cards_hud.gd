@@ -79,11 +79,15 @@ func _panel(j: int, at: Vector2, raised: bool) -> void:
 	for k in p.wind_cards:
 		_mini_card(Vector2(x + k * 9.0, y), WIND, true)
 	draw_string(font, Vector2(x + maxi(p.wind_cards, 1) * 9.0 + 6, y + 12), "%d wind" % p.wind_cards, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, PAPER)
-	# spinnakers: little yellow sails
-	var sx := at.x + 120.0
-	for k in p.spinnakers:
-		_sail(Vector2(sx + k * 12.0, y + 2), p.spinnaker_up and k == 0)
-	draw_string(font, Vector2(sx + maxi(p.spinnakers, 1) * 12.0 + 4, y + 12), "spin", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, PAPER)
+	# spinnakers: striped balloon sails, stacked one per spinnaker held (the
+	# back ones peek out to the right); a flying one stands in front, outlined
+	var sx := at.x + 116.0
+	var stack: int = p.spinnakers + (1 if p.spinnaker_up else 0)
+	for k in range(stack - 1, -1, -1):
+		_sail(Vector2(sx + k * 8.0, y - 2), p.spinnaker_up and k == 0)
+	if stack == 0:
+		_sail_outline(Vector2(sx, y - 2))
+	draw_string(font, Vector2(sx + maxi(stack - 1, 0) * 8.0 + 17, y + 12), "%d spin" % p.spinnakers, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, PAPER)
 	# held Sailors' Luck cards
 	var hx := at.x + 22.0
 	var hy := at.y + 42.0
@@ -137,8 +141,45 @@ func _mini_card(at: Vector2, colour: Color, arrow: bool) -> void:
 		draw_arc(at + Vector2(4, 7), 2.5, -PI * 0.9, PI * 0.4, 6, INK, 1.0)
 
 
-## A little spinnaker sail; `flying` draws it brighter with a ring.
+## A little spinnaker at its top-left corner (about 12 x 17 px): a mast and
+## a bellied half-balloon sail in yellow, red and white bands, unlike the
+## camp's A-frame tent. `flying` adds a white outline (the one flown now).
 func _sail(at: Vector2, flying: bool) -> void:
-	var pts := PackedVector2Array([at + Vector2(0, 12), at + Vector2(5, 0), at + Vector2(10, 12)])
-	draw_colored_polygon(pts, SAIL if flying else Color(SAIL, 0.75))
-	draw_polyline(pts + PackedVector2Array([pts[0]]), EDGE, 1.0)
+	var bands: Array[Color] = [SAIL, Color("d8503c"), PAPER, SAIL]
+	var mast := at + Vector2(1, 0)
+	var h := 17.0
+	var outline := PackedVector2Array()
+	for b in bands.size():
+		var band := PackedVector2Array()
+		var y0 := h * b / bands.size()
+		var y1 := h * (b + 1) / bands.size()
+		for n in 5:  # the bellied leech, top to bottom of this band
+			var yy: float = lerpf(y0, y1, n / 4.0)
+			band.append(mast + Vector2(_belly(yy, h), yy))
+		band.append(mast + Vector2(0, y1))
+		if _belly(y0, h) > 0.01:  # the top band starts at the head: no repeat
+			band.append(mast + Vector2(0, y0))
+		draw_colored_polygon(band, bands[b])
+	for n in 13:
+		var yy := h * n / 12.0
+		outline.append(mast + Vector2(_belly(yy, h), yy))
+	outline.append(mast + Vector2(0, h))  # the foot
+	draw_polyline(outline, Color.WHITE if flying else EDGE, 1.5 if flying else 1.0)
+	draw_line(at + Vector2(0, -1), at + Vector2(0, h + 1), EDGE, 1.5)
+
+
+## The empty slot: a faint sail outline when no spinnaker is held.
+func _sail_outline(at: Vector2) -> void:
+	var outline := PackedVector2Array()
+	for n in 13:
+		var yy := 17.0 * n / 12.0
+		outline.append(at + Vector2(1 + _belly(yy, 17.0), yy))
+	draw_polyline(outline, Color(PAPER, 0.3), 1.0)
+	draw_line(at + Vector2(0, -1), at + Vector2(0, 18), Color(PAPER, 0.3), 1.0)
+
+
+## How far the sail bellies out from the mast at height yy of h: a half
+## ellipse 10 px deep, fullest a little below the middle like a filled kite.
+static func _belly(yy: float, h: float) -> float:
+	var t := clampf((yy - h * 0.55) / (h * 0.55), -1.0, 1.0)
+	return 10.0 * sqrt(1.0 - t * t)
