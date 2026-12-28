@@ -85,3 +85,8 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **What:** Esc in play opens a dimmed pause menu (Resume, Save, Main menu); nobody moves while it's open. Save writes the setup arguments and the full game state (`Game.save_state()`, written with var_to_str) to `user://save.json`; the home page then shows **Continue**, which rebuilds the same setup and loads the state (`Game.load_state()`). Test: a game saved mid-race plays on identically after loading.
 - **Calls made alone:** the Continue button on the home page (a save needs somewhere to load); one save slot; Save is refused mid-glide ("can't save yet").
 - **Judge:** the flow; whether you want several save slots or a save on quit.
+
+## Item 6: bots go for Sailors' Luck
+- **What:** the bots count each anchor a move passes as worth the deck's average card (v3 0.83, v4 0.72 rounds); they now play Full moon (worth +3.2 rounds under v4). v4's voyage has 12 anchors (was 6). Cards drawn per boat on v3: 0.4 → 0.7 with the bonus → 1.7 with 12 anchors.
+- **Calls made alone:** the bonus is in the turn search only (bots take anchors near their path, they don't plan detours two moves ahead); 12 anchors.
+- **Judge:** whether 12 anchors look too many; Full moon and Lobster pot are the biggest swings (+3.2 / −3.7 rounds).
