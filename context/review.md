@@ -134,3 +134,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1` and drag the view to the bottom of the map.
 - **Calls made alone:** room at the top as well (the counters cover the top-left corner the same way); none at the sides.
 - **Judge:** whether the extra dark band feels like too much; the prompt line's second row (when the bots are planning) still touches the map's last row.
+
+## Second run (section 39), B6: grid toggle
+- **What:** **G** in play outlines every grid block (faint white rounded outlines, the move grid's box shape) on the overlay between the water and the land, so the land art covers the blocks under it and the tiles read only on water. G again hides it; the move grid round your boat still shows either way. Frame-check flag `--grid`.
+- **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --grid` (or press G).
+- **Calls made alone:** the G key; outlines rather than filled boxes (filled boxes tinted the whole sea); land blocks are not drawn over the land; works on any turn but not in the chart view; the prompt line doesn't mention G (it's already long).
+- **Judge:** the outline strength (22% white); whether land blocks should show too.

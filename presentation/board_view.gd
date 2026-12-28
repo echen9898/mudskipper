@@ -57,6 +57,8 @@ const LUFF_TIMES: Array[float] = [0.12, 0.07, 0.1]
 
 ## the grid fades out around this block; NO_BLOCK hides it
 var grid_at := NO_BLOCK
+## every block outlined (the grid key in play, context section 39, B6)
+var full_grid := false
 ## the move preview: every move's path (landing block last), in the colour
 ## `tint`; `hovered` indexes the one lit, -1 for none
 var moves: Array = []
@@ -592,6 +594,10 @@ static func draw_luck(ci: CanvasItem, c: Vector2) -> void:
 ## between water and land.
 func _draw_overlay() -> void:
 	var o: Node2D = _baked.overlay
+	if full_grid:  # outlines, so the tiles read without tinting the sea; land art covers its own
+		for by in _board.height:
+			for bx in _board.width:
+				_box(o, Vector2i(bx, by), 1, Color(1, 1, 1, 0.22), 1)
 	if grid_at != NO_BLOCK:
 		for by in _board.height:
 			for bx in _board.width:

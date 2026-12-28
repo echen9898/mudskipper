@@ -10,15 +10,16 @@ extends Node2D
 ## move, + and - spend wind cards (the wind and the preview turn with them),
 ## and C makes camp if the move lands on a campsite. Under the night rule, at
 ## camp at night: Enter stays, T picks the trade (cards or a spinnaker), a
-## click breaks camp and sails on reefed. Tab shows the chart
-## (section 28); a click on it looks there in the close view.
+## click breaks camp and sails on reefed. G shows every grid tile. Tab shows
+## the chart (section 28); a click on it looks there in the close view.
 ## Command line, after `--`: the setup arguments (core/setup.gd), --players=N
 ## (default 4), --humans=M (default 1; seats 1 to M), --game=K (shuffle and
 ## bot seed; default random), and --aim=DX,DY (fix the mouse at this offset
 ## from the boat to move, in blocks, for frame checks), --chart (open on the
 ## chart), --debug (show the setup line and the scrolling event log, bottom
 ## left), --round=N (start at round N, for frame checks of dusk and night),
-## --paused (open on the pause menu, for frame checks).
+## --paused (open on the pause menu, for frame checks), --grid (open with
+## every grid tile shown).
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
@@ -180,6 +181,7 @@ func _ready() -> void:
 	_chart.board = _board
 	_chart.visible = "--chart" in args
 	_pause.visible = "--paused" in args
+	_view.full_grid = "--grid" in args
 	for i in players:
 		_view.add_boat()
 		_from.append(_game.players[i].pos)
@@ -300,6 +302,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pause.hide()
 		return
 	if _pause.visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_G:
+		_view.full_grid = not _view.full_grid
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
 		_chart.visible = not _chart.visible
