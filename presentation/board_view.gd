@@ -313,6 +313,12 @@ func rest_for(leg: int, pos: Vector2i, start: Vector2i, site: int, still: bool) 
 	return ["", Vector2.ZERO]
 
 
+## True if campsite `site` backs onto a beach (the boat is pulled up it).
+func camp_on_beach(site: int) -> bool:
+	var s: RefCounted = _board.campsites[site]
+	return _baked.is_beach(s.pos + Rules.DIRS[s.land_dir])
+
+
 ## The draw offset, in blocks, of a boat resting at v: towards the sand on a
 ## beach slot, zero anywhere else.
 func _beach_nudge(v: Vector2) -> Vector2:

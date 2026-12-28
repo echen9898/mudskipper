@@ -18,6 +18,7 @@ const Bot := preload("res://core/bot.gd")
 const Solver := preload("res://core/solver.gd")
 const Bots := preload("res://core/bots.gd")
 const Daylight := preload("res://presentation/daylight.gd")
+const NightLights := preload("res://presentation/night_lights.gd")
 const Rules := preload("res://core/rules.gd")
 
 const BLOCK := BoardView.BLOCK
@@ -25,6 +26,7 @@ const STEP_TIME := 0.6  # seconds per move at speed 1; a turn with no move is sh
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 
 var _light := CanvasModulate.new()  # dusk and night (Daylight)
+var _lamps := NightLights.new()
 var _rules: RefCounted
 var _pack := PackLoader.new()
 var _board: RefCounted
@@ -100,6 +102,7 @@ func _simulate(setup: RefCounted, game_no: int, players: int) -> void:
 	bot.rng.seed = game_no
 	_rules = setup.rules
 	add_child(_light)
+	_view.add_child(_lamps)  # boat positions are in the view's space
 	var g := Game.new(_board, setup.rules, players)
 	_steps.append(_snapshot(g, -1, 0))
 	while not g.is_over():
@@ -185,6 +188,8 @@ func _show() -> void:
 		var rest: Array = _view.rest_for(now.boats[i].leg, now.boats[i].pos, _steps[0].boats[i].pos, now.boats[i].site, _t >= 1.0 or before.boats[i].pos == now.boats[i].pos)
 		var fin: Array = _view.finish_glide(now.boats, i, before.boats[i].pos, _t)
 		var at := _view.place_boat(i, Vector2(before.boats[i].pos), Vector2(now.boats[i].pos), _t, shown, now.wind, now.boats[i].spinnaker_up, false, rest[0], rest[1]) if fin.is_empty() else _view.place_boat(i, fin[0], fin[1], fin[2], true, now.wind, now.boats[i].spinnaker_up, false, fin[3], fin[4])
+		var lamp: Array = NightLights.lamp_for(_view, _board, at, rest, now.boats[i].site, now.boats[i].place == 0)
+		_lamps.set_light(i, lamp[1], lamp[0])
 		if i == maxi(now.who, 0):
 			focus = at
 	var view := get_viewport_rect().size
@@ -200,6 +205,7 @@ func _show() -> void:
 	_update_preview()
 	_view.started = now.boats.all(func(b: Dictionary) -> bool: return b.leg > 0)
 	_light.color = Daylight.tint(_rules, _steps[_shown].round)
+	_lamps.set_dark(clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0))
 	_view.redraw()
 	_fill_hud(now)
 	_log.reset_size()

@@ -69,3 +69,8 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --setup=v4 --players=4 --humans=1` and sail to dusk (round 7 under 8/8).
 - **Calls made alone:** the T key for the trade (C already cycles camp on/off); a person still presses Enter for each night round they stay (so they can leave any round); bots skip quickly.
 - **Judge:** whether pressing Enter through a long night is tedious (an "auto-stay until points are full" toggle is easy to add).
+
+## Item 13: lights at night
+- **What:** `presentation/night_lights.gd`: PointLight2D glows (they shine through the night tint) that fade in with dusk: a warm lantern at each sailing boat's masthead, a flickering campfire ashore at a beach camp, a small white anchor light at a camp off rock; none for moored or finished boats. In play and replay (`NightLights.lamp_for` picks the light for both).
+- **See it:** `godot --path . res://presentation/replay.tscn -- --setup=v4 --game=3 --turn=40 --pause --zoom=close`. Play has a new frame-check option `--round=N` (start at round N; use 9 for night under 8/8).
+- **Judge:** 2D lights multiply the colour under them, so on blue water and sails the glow reads whiter than a true warm orange; if you want orange flames, the next step is drawn flame sprites over the light.

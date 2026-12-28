@@ -16,12 +16,14 @@ extends Node2D
 ## (default 4), --humans=M (default 1; seats 1 to M), --game=K (shuffle and
 ## bot seed; default random), and --aim=DX,DY (fix the mouse at this offset
 ## from the boat to move, in blocks, for frame checks), --chart (open on the
-## chart), --debug (show the scrolling event log, bottom left).
+## chart), --debug (show the scrolling event log, bottom left), --round=N
+## (start at round N, for frame checks of dusk and night).
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
 const CardsHud := preload("res://presentation/cards_hud.gd")
 const Daylight := preload("res://presentation/daylight.gd")
+const NightLights := preload("res://presentation/night_lights.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
 const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
@@ -51,6 +53,7 @@ var _humans := 1
 var _view := BoardView.new()
 var _chart := ChartView.new()
 var _hud := Label.new()
+var _lamps := NightLights.new()  # lanterns, campfires, anchor lights
 var _light := CanvasModulate.new()  # dusk and night over the board (Daylight)
 var _cards := CardsHud.new()  # the players' hands, bottom of the screen
 var _log := _hidden_label()  # the event log: hidden unless --debug (context section 36)
@@ -84,6 +87,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var players := 4
 	var game_no := randi() % 100000
+	var start_round := 1
 	for arg in args:
 		if arg.begins_with("--players="):
 			players = int(arg.trim_prefix("--players="))
@@ -91,6 +95,8 @@ func _ready() -> void:
 			_humans = int(arg.trim_prefix("--humans="))
 		elif arg.begins_with("--game="):
 			game_no = int(arg.trim_prefix("--game="))
+		elif arg.begins_with("--round="):
+			start_round = int(arg.trim_prefix("--round="))
 		elif arg == "--debug":
 			_log.visible = true
 		elif arg.begins_with("--aim="):
@@ -109,6 +115,7 @@ func _ready() -> void:
 	_board = setup.board()
 	setup.rules.seed_value = game_no
 	_game = Game.new(_board, setup.rules, players)
+	_game.round_no = start_round  # --round: frame checks at dusk or night
 	# bot 1 (the solver) when the rules fit it, as tools/rollout.gd picks.
 	# Built off the main thread: the solver takes about 80 s on circuit_1, and
 	# the board should draw meanwhile (it only reads the board)
@@ -120,6 +127,7 @@ func _ready() -> void:
 	_bot_thread.start(make_bot)
 	_title = "%s, game %d, %d players (%d human)" % [setup.describe(), game_no, players, _humans]
 	add_child(_view)
+	_view.add_child(_lamps)  # boat positions are in the view's space
 	var why: String = _view.load_board(_board, _pack, setup.names.map)
 	if why != "":
 		_hud.text = why
@@ -411,6 +419,8 @@ func _show() -> void:
 		var rest: Array = _view.rest_for(p.leg, p.pos, _start[j], p.site, _t >= 1.0 or _from[j] == p.pos)
 		var fin: Array = _view.finish_glide(g.players, j, _from[j], _t)
 		var at := _view.place_boat(j, Vector2(_from[j]), Vector2(p.pos), _t, shown, w, p.spinnaker_up, _blanketer(j) >= 0, rest[0], rest[1]) if fin.is_empty() else _view.place_boat(j, fin[0], fin[1], fin[2], true, w, p.spinnaker_up, false, fin[3], fin[4])
+		var lamp: Array = NightLights.lamp_for(_view, _board, at, rest, p.site, p.place == 0)
+		_lamps.set_light(j, lamp[1], lamp[0])
 		if j == who:
 			focus = at
 		if p.place == 0 and p.site < 0:
@@ -421,6 +431,7 @@ func _show() -> void:
 		_hand_off(who)
 	_update_preview()
 	var tint := Daylight.tint(g.cfg, g.round_no)
+	_lamps.set_dark(clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0))
 	_light.color = _light.color.lerp(tint, minf(1.0, get_process_delta_time() * 1.5)) if _light.is_inside_tree() else tint
 	_view.redraw()
 	_wind.queue_redraw()
