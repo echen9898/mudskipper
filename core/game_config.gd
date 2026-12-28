@@ -1,0 +1,63 @@
+extends RefCounted
+## Settings for one game under the version 0 rules. Plain data; a named file
+## in configs/rules/ lists what differs from these defaults (context/context.md
+## section 15), so tune in those files, not here. Every number is a
+## placeholder for AI-playthrough balancing.
+
+var seed_value := 1  # shuffles the Sailors' Luck deck
+var start_wind := 7  # NW, as in the original
+var wind_cards := 12  # each, also the most a Weather forecast refills to
+var spinnakers := 3
+var spinnaker_blocks := 5
+var max_energy := 10
+## energy per move by point of sail, indexed like Rules.BLOCKS. Beating costs
+## most, so upwind legs empty you and camps get planned round the wind
+var energy_cost: Array[int] = [0, 2, 1, 1, 1]
+var oars_cost := 2
+## 0: out of energy means tired moves, 1 block shorter (v0). Above 0: "adrift"
+## (on trial, context section 15): at 0 energy the turn is a forced drift of 1
+## block downwind that gains this much energy; cards can still be played
+var drift_energy := 0
+var hand_limit := 2  # held Sailors' Luck cards
+var raft_fee := 2  # wind cards paid to the boat already camped
+## false: a campsite with a boat camped on it is closed to others (rules v3,
+## context section 25 issue 2: a cards restock makes the fee meaningless)
+var raft_up := true
+var forecast_cards := 3
+var cocoa_energy := 2
+var tow_blocks := 3
+## camp refill as a fraction of max_energy, by 45-degree steps between the
+## wind and blowing straight off the land: 0-1 weather shore, 2 along, 3-4 lee
+var exposure_refill: Array[float] = [1.0, 1.0, 0.75, 0.5, 0.5]
+## the Sailors' Luck deck: card -> copies
+var deck := {"lobsterman": 2, "fog": 2, "oars": 2, "noreaster": 1, "forecast": 2, "cocoa": 3, "radio": 2, "lobster_pot": 1, "ripped_sail": 2, "damp_bag": 2}
+## natural wind shifts (context section 16): each round a weather track
+## advances 1 or 2, and on reaching this the wind shifts; 0 = no shifts (v0)
+var shift_track := 0
+## shift sizes in 45-degree steps, + clockwise, drawn without replacement and
+## reshuffled when empty: mostly small, sometimes big
+var shift_bag: Array[int] = [1, 1, 1, -1, -1, -1, 2, -2]
+## nightfall (context section 17): night falls at the end of every Nth round;
+## boats on a campsite sleep (full refill, an upgrade), the rest drift 1 block
+## downwind. 0 = off (daytime camping as in v0/v1)
+var night_every := 0
+var sea_skip := 0  # turns lost the morning after a night at sea (tired crew)
+var dusk := 3  # rounds before dark in which a boat may make camp and wait
+## boat upgrades: at most this many in a race, one per night at camp, each
+## +upgrade_blocks on one point of sail (each point once). 0 = off
+var upgrades := 0
+var upgrade_blocks := 1
+## points of sail upgraded in this order (1 beat, 2 beam reach, 3 broad reach,
+## 4 run), the same for every boat
+var upgrade_order: Array[int] = [1, 2, 3, 4]
+## rules v3 (context section 25): each round the wind veers 45 degrees
+## clockwise with this chance. Used only when shift_track is 0
+var shift_chance := 0.0
+## rules v3: a camp restocks instead of refilling energy: the camper picks
+## wind cards back up to wind_cards, or +1 spinnaker up to max_spinnakers
+var restock := false
+var max_spinnakers := 2
+## rules v3: seats take random start blocks (the grid order is random; the
+## turn order is the seat order)
+var random_grid := false
+var max_rounds := 200  # a game stops here even if boats are still racing

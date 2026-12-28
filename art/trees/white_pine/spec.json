@@ -1,0 +1,8 @@
+{
+	"description": "white pine, about 8 m. Pivot at the foot of the trunk.",
+	"camera": "board",
+	"canvas": [80, 112],
+	"pivot": [40, 102],
+	"palettes": {"painterly": "palettes/white-pine-painterly.json"},
+	"states": {"default": {"axes": {}}}
+}

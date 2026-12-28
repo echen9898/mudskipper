@@ -1,0 +1,30 @@
+{
+	"id": "trees/balsam_fir",
+	"description": "balsam fir, about 6.5 m. Pivot at the foot of the trunk.",
+	"camera": "board",
+	"canvas": [
+		80,
+		112
+	],
+	"pivot": [
+		40,
+		102
+	],
+	"placeholder": false,
+	"sheets": {
+		"painterly": "painterly.png"
+	},
+	"states": {
+		"default": {
+			"axes": {},
+			"frames": [
+				[
+					0,
+					0,
+					80,
+					112
+				]
+			]
+		}
+	}
+}

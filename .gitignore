@@ -1,0 +1,12 @@
+.godot/
+.venv/
+__pycache__/
+runs/
+native/build/
+native/godot-cpp/
+native/bin/
+.DS_Store
+*.tmp
+.idea/
+.vscode/
+art/_style_lab/out/

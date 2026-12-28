@@ -1,0 +1,20 @@
+[project]
+name = "yacht-race-tools"
+version = "0.1.0"
+description = "Art models for the yacht race game (working name)"
+requires-python = "==3.14.*"
+dependencies = [
+    "pixgen",
+]
+
+[tool.uv]
+# not a package: art/ holds scripts run with uv run
+package = false
+
+[tool.uv.sources]
+pixgen = { path = "../../pixgen", editable = true }
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]

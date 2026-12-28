@@ -1,0 +1,8 @@
+{
+	"description": "pitch pine, about 3.5 m. Pivot at the foot of the trunk.",
+	"camera": "board",
+	"canvas": [80, 112],
+	"pivot": [40, 102],
+	"palettes": {"painterly": "palettes/pitch-pine-painterly.json"},
+	"states": {"default": {"axes": {}}}
+}

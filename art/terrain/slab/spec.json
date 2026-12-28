@@ -1,0 +1,9 @@
+{
+	"description": "Terrain tile for the board camera: one art cell (half a block, 16 by 9 px on screen), one height step (6 px) thick. top: 0 granite, 1 beach, 2 meadow, 3 forest floor. case: marching-squares code of the corners at or above this step.",
+	"camera": "board",
+	"canvas": [16, 15],
+	"pivot": [0, 15],
+	"edge_ok": true,
+	"palettes": {"summer": "palettes/terrain-summer.json"},
+	"states": {"slab": {"axes": {"top": [0, 1, 2, 3], "case": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]}}}
+}

@@ -1,0 +1,21 @@
+{
+	"description": "Red spruce, about 6 m tall. Pivot at the foot of the trunk.",
+	"camera": "board",
+	"canvas": [
+		44,
+		65
+	],
+	"pivot": [
+		22,
+		56
+	],
+	"palettes": {
+		"summer": "palettes/spruce.json",
+		"painterly": "palettes/spruce-painterly.json"
+	},
+	"states": {
+		"default": {
+			"axes": {}
+		}
+	}
+}

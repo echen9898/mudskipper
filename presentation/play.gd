@@ -1,0 +1,528 @@
+extends Node2D
+## The play scene (context/context.md section 18): N boats, the first M
+## sailed by people sharing the machine (hot seat), the rest by bots.
+##
+## On a person's turn, point near your boat: the heading closest to the mouse
+## is previewed (its path lit with runway lights, the other landing blocks
+## outlined), or shown red if it cannot be sailed. Click to sail it. Forced
+## passes play themselves. Away from your boat, drag to pan and wheel to zoom;
+## a click skips a camera move. Before clicking: S raises a spinnaker for the
+## move, + and - spend wind cards (the wind and the preview turn with them),
+## and C makes camp if the move lands on a campsite. Tab shows the chart
+## (section 28); a click on it looks there in the close view.
+## Command line, after `--`: the setup arguments (core/setup.gd), --players=N
+## (default 4), --humans=M (default 1; seats 1 to M), --game=K (shuffle and
+## bot seed; default random), and --aim=DX,DY (fix the mouse at this offset
+## from the boat to move, in blocks, for frame checks), --chart (open on the
+## chart).
+
+const PackLoader := preload("res://presentation/pack_loader.gd")
+const BoardView := preload("res://presentation/board_view.gd")
+const ChartView := preload("res://presentation/chart_view.gd")
+const Setup := preload("res://core/setup.gd")
+const Game := preload("res://core/game.gd")
+const Bot := preload("res://core/bot.gd")
+const Solver := preload("res://core/solver.gd")
+const Rules := preload("res://core/rules.gd")
+const SmoothZoom := preload("res://presentation/smooth_zoom.gd")
+const SeaFrame := preload("res://presentation/sea_frame.gd")
+
+const BLOCK := BoardView.BLOCK
+const STEP_TIME := 0.6  # seconds a boat takes to glide through one move
+const BOT_PAUSE := 0.35  # seconds before a bot moves, so its turn reads
+const PICK_RADIUS := 110.0  # screen px from the boat within which the mouse aims, at least
+const PAN_TIME := 0.45  # seconds for a camera pan to a boat already on screen
+const HOP_TIME := Vector2(0.6, 1.2)  # seconds for a hop, shortest to longest
+const HOP_SPEED := 1500.0  # world px per second a hop's length adds to its time
+const ZOOMS := Vector2(0.5, 2.0)  # wheel zoom limits
+const POINTS: Array[String] = ["", "beat", "reach", "broad", "run"]  # points of sail, indexed like Rules.BLOCKS
+
+var _pack := PackLoader.new()
+var _board: RefCounted
+var _game: RefCounted
+var _bot: RefCounted  # null until _bot_thread has built it
+var _bot_thread := Thread.new()
+var _humans := 1
+var _view := BoardView.new()
+var _chart := ChartView.new()
+var _hud := Label.new()
+var _log := Label.new()
+var _wind := Node2D.new()
+var _title := ""
+var _from: Array[Vector2i] = []  # each boat's block at the start of the glide
+var _start: Array[Vector2i] = []  # each boat's block on the start grid
+var _t := 1.0  # progress through the glide, 0..1; 1 when no boat is moving
+var _mover := 0  # the seat that made the move being shown
+var _wait := 0.0  # seconds left before the bot to move plays
+var _aim := Vector2.INF  # --aim: a fixed mouse offset in blocks
+var _heading := -1  # the heading previewed for the person to move, -1 none
+var _legal := false  # whether _heading can be sailed
+var _raise := false  # S: raise a spinnaker if the move allows one
+var _spend := 0  # + and -: wind cards to spend this turn
+var _camp := false  # C: make camp if the move lands on a campsite
+var _restock := "cards"  # C again, under restock rules: what the camp restocks
+var _cam := Camera2D.new()
+var _cam_seat := -1  # the boat the camera is on or moving to
+var _zoom := SmoothZoom.new()  # the player's zoom; hops come back to its goal
+var _zoom_lo := ZOOMS.x  # the least zoom at which the map covers the screen
+var _frame := SeaFrame.new()
+var _hop := {}  # the camera move under way: from, to, z0, fit, time; {} when still
+var _hop_u := 1.0  # progress through it, 0..1
+var _dragging := false
+
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(Color("2f6383"))
+	var args := OS.get_cmdline_user_args()
+	var players := 4
+	var game_no := randi() % 100000
+	for arg in args:
+		if arg.begins_with("--players="):
+			players = int(arg.trim_prefix("--players="))
+		elif arg.begins_with("--humans="):
+			_humans = int(arg.trim_prefix("--humans="))
+		elif arg.begins_with("--game="):
+			game_no = int(arg.trim_prefix("--game="))
+		elif arg.begins_with("--aim="):
+			var xy := arg.trim_prefix("--aim=").split(",")
+			_aim = Vector2(float(xy[0]), float(xy[1]))
+	_build_hud()
+	var setup: RefCounted = Setup.from_args(args)
+	var errors := _pack.load_pack()
+	if setup.error != "" or not errors.is_empty():
+		_hud.text = setup.error + "\n".join(errors)
+		return
+	if players < 1 or players > BoardView.LOOKS.size() or _humans < 0 or _humans > players:
+		_hud.text = "need 1 to %d players and 0 to that many humans" % BoardView.LOOKS.size()
+		return
+	_board = setup.board()
+	setup.rules.seed_value = game_no
+	_game = Game.new(_board, setup.rules, players)
+	# bot 1 (the solver) when the rules fit it, as tools/rollout.gd picks.
+	# Built off the main thread: the solver takes about 80 s on circuit_1, and
+	# the board should draw meanwhile (it only reads the board)
+	var board: RefCounted = _board
+	var make_bot := func() -> RefCounted:
+		var bot: RefCounted = Solver.new(board, setup.rules, 1) if Solver.fits(setup.rules) else Bot.new(board, setup.rules, 1)
+		bot.rng.seed = game_no
+		return bot
+	_bot_thread.start(make_bot)
+	_title = "%s, game %d, %d players (%d human)" % [setup.describe(), game_no, players, _humans]
+	add_child(_view)
+	var why: String = _view.load_board(_board, _pack, setup.names.map)
+	if why != "":
+		_hud.text = why
+		return
+	_frame.board_px = Vector2(_board.width, _board.height) * BLOCK
+	add_child(_frame)
+	# the camera stays inside the border (section 28)
+	var area := SeaFrame.bounds(_frame.board_px)
+	_cam.limit_left = int(area.position.x)
+	_cam.limit_top = int(area.position.y)
+	_cam.limit_right = int(area.end.x)
+	_cam.limit_bottom = int(area.end.y)
+	var chart_layer := CanvasLayer.new()
+	chart_layer.layer = 1  # under the HUD, so cards and spinnakers show on both views
+	add_child(chart_layer)
+	chart_layer.add_child(_chart)
+	_chart.board = _board
+	_chart.visible = "--chart" in args
+	for i in players:
+		_view.add_boat()
+		_from.append(_game.players[i].pos)
+		_start.append(_game.players[i].pos)
+	_wait = BOT_PAUSE
+	add_child(_cam)
+	_cam_seat = _game.current
+	_cam.position = _boat_px(_cam_seat)
+
+
+func _exit_tree() -> void:
+	if _bot_thread.is_started():
+		Solver.stop = true  # don't wait out a build (about 80 s on circuit_1)
+		_bot_thread.wait_to_finish()
+		Solver.stop = false
+
+
+func _process(delta: float) -> void:
+	if _game == null or _from.is_empty():
+		return
+	if _bot == null and _bot_thread.is_started() and not _bot_thread.is_alive():
+		_bot = _bot_thread.wait_to_finish()
+	if _hop_u >= 1.0:
+		_zoom_lo = maxf(ZOOMS.x, SeaFrame.min_zoom(get_viewport_rect().size, SeaFrame.bounds(_frame.board_px)))
+		_zoom.step(delta, SmoothZoom.screen_scale(self), _zoom_lo, ZOOMS.y)
+		_cam.zoom = Vector2.ONE * _zoom.value
+	if _hop_u < 1.0:
+		_hop_u = minf(_hop_u + delta / _hop.time, 1.0)
+		var f := hop_frame(_hop.from, _hop.to, _hop.z0, _zoom.goal, _hop.fit, _hop_u)
+		_cam.position = f[0]
+		_cam.zoom = Vector2.ONE * f[1]
+	elif _t < 1.0:
+		if not _view.busy():  # turn first, then glide
+			_t = minf(_t + delta / STEP_TIME, 1.0)
+	elif not _game.is_over():
+		_advance(delta)
+	_show()
+
+
+## Plays whatever needs no person: forced passes and bot turns (after a short
+## pause). A person's turn waits for a click.
+func _advance(delta: float) -> void:
+	var i: int = _game.current
+	# a person waits to choose unless no wind their cards can reach opens a
+	# heading (original rules: spend cards, then move if you can, else pass)
+	if i < _humans and not _game.must_pass() and can_move(_game):
+		return
+	if _cam_seat != i and not _game.must_pass():
+		return  # the camera is still on its way
+	if i >= _humans and _bot == null:
+		return  # the bot is still being built
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	if i < _humans:
+		_play(Game.Turn.new())
+	else:
+		_play(_bot.choose(_game))
+
+
+## Plays a turn for the seat to move (the bot's fallback if refused) and
+## starts the glide of every boat it moved.
+func _play(t: RefCounted) -> void:
+	_mover = _game.current
+	for j in _from.size():
+		_from[j] = _game.players[j].pos
+	if _game.play(t) != "":
+		_game.play(_bot.fallback(_game))
+	_t = 0.0
+	_wait = BOT_PAUSE
+	_raise = false
+	_spend = 0
+	_camp = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _game == null or _from.is_empty():
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
+		_chart.visible = not _chart.visible
+		_show()
+		return
+	if _chart.visible:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_cam.position = (_chart.to_block(event.position) + Vector2(0.5, 0.5)) * BLOCK
+			_chart.visible = false
+			_show()
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if not event.pressed:
+			_dragging = false
+		elif _hop_u < 1.0:
+			_hop_u = 1.0  # skip the camera move
+			_cam.position = _hop.to
+			_cam.zoom = Vector2.ONE * _zoom.value
+		elif _heading >= 0:
+			if _legal:
+				_play(human_turn(_game, _heading, _spend, _raise, _camp, _restock)[0])
+		else:
+			_dragging = true
+	elif _hop_u >= 1.0 and _zoom.feed(event):
+		pass
+	elif event is InputEventMouseMotion and _dragging:
+		# from where the view is (the limits may hold it), and kept inside,
+		# so dragging back moves at once
+		var view := get_viewport_rect().size / _cam.zoom.x
+		_cam.position = SeaFrame.clamp_centre(_cam.get_screen_center_position() - event.relative / _cam.zoom.x, view, SeaFrame.bounds(_frame.board_px))
+	elif event is InputEventKey and event.pressed and not event.echo and _my_turn():
+		var cards: int = mini(_game.players[_game.current].wind_cards, 7)
+		match event.keycode:
+			KEY_S:
+				_raise = not _raise
+			KEY_C:
+				# under restock rules C cycles: sail on, camp for cards, camp
+				# for a spinnaker
+				if not _camp:
+					_camp = true
+					_restock = "cards"
+				elif _game.cfg.restock and _restock == "cards":
+					_restock = "spinnaker"
+				else:
+					_camp = false
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
+				_spend = mini(_spend + 1, cards)
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				_spend = maxi(_spend - 1, 0)
+			KEY_ENTER, KEY_KP_ENTER:
+				if _game.legal_headings(_game.current, (_game.wind + _spend) % 8).is_empty():
+					var t := Game.Turn.new()
+					t.wind_cards = _spend
+					_play(t)  # no heading in this wind: spend the cards and pass
+
+
+## True if the current player has a legal heading in some wind their wind
+## cards can reach (0 to 7 cards spent).
+static func can_move(g: RefCounted) -> bool:
+	var i: int = g.current
+	for n in mini(g.players[i].wind_cards, 7) + 1:
+		if not g.legal_headings(i, (g.wind + n) % 8).is_empty():
+			return true
+	return false
+
+
+## True while a person can choose their move (no glide or camera move).
+func _my_turn() -> bool:
+	return _game != null and _t >= 1.0 and _hop_u >= 1.0 and not _game.is_over() and _game.current < _humans and not _game.must_pass()
+
+
+## The turn a person's choices make, and the move it sails.
+##
+## Args:
+##	g: The game; the move is for its current player.
+##	heading: The heading to sail.
+##	spend: Wind cards to spend first (each turns the wind 45 degrees clockwise).
+##	raise: Raise a spinnaker, if this point of sail and the boat allow one;
+##		ignored otherwise, so the toggle can stay on while aiming around.
+##	camp: Make camp, if the move lands on a campsite; ignored otherwise.
+##	restock: Under restock rules, what the camp restocks: "cards" or
+##		"spinnaker".
+##
+## Returns:
+##	[Turn, path]; the path is empty if the move is illegal.
+static func human_turn(g: RefCounted, heading: int, spend: int, raise: bool, camp: bool, restock: String = "cards") -> Array:
+	var i: int = g.current
+	var p: RefCounted = g.players[i]
+	var w: int = (g.wind + spend) % 8
+	var t := Game.Turn.new()
+	t.heading = heading
+	t.wind_cards = spend
+	t.spinnaker = raise and Rules.off_wind(heading, w) >= 3 and p.spinnakers > 0 and not p.spinnaker_up and p.energy > 0
+	var path: Array[Vector2i] = g.move_path(i, heading, w, t.spinnaker, camp)
+	t.camp = camp and not path.is_empty() and g.can_camp(i, g.site_at(path[-1]))
+	t.restock = restock
+	return [t, path]
+
+
+## The heading (index into Rules.DIRS) closest in angle to the mouse, legal
+## or not, or -1 with the mouse on the boat.
+##
+## Args:
+##	delta: The mouse's offset from the boat's block centre, in blocks, so
+##		diagonals follow the 32 x 18 block diagonals.
+static func pick_heading(delta: Vector2) -> int:
+	if delta.length() < 0.25:
+		return -1
+	return posmod(roundi(atan2(delta.x, -delta.y) / (PI / 4.0)), 8)
+
+
+## The camera at progress u (0..1) through a move from a at zoom z0 to b at
+## zoom z1, eased in and out. If fit is below both zooms, it pulls back to
+## about fit half way (a hop); else it is a plain pan.
+##
+## Returns:
+##	[position, zoom].
+static func hop_frame(a: Vector2, b: Vector2, z0: float, z1: float, fit: float, u: float) -> Array:
+	var e := smoothstep(0.0, 1.0, u)
+	# blend in 1/zoom (the width seen), so the pull-back is even both ways
+	var mid := (1.0 / z0 + 1.0 / z1) / 2.0
+	var seen := lerpf(1.0 / z0, 1.0 / z1, e) + maxf(0.0, 1.0 / fit - mid) * sin(u * PI)
+	return [a.lerp(b, e), 1.0 / seen]
+
+
+## Hands the camera to boat i: a pan if it is on screen, else a hop that
+## pulls back until both fit.
+func _hand_off(i: int) -> void:
+	_cam_seat = i
+	_zoom.finish()
+	var a := _cam.get_screen_center_position()  # the limits may hold the view off _cam.position
+	var b := _boat_px(i)
+	var view := get_viewport_rect().size / _cam.zoom.x
+	var on_screen := Rect2(a - view * 0.4, view * 0.8).has_point(b)
+	var gap := (b - a).abs() + get_viewport_rect().size * 0.25
+	var fit := 99.0 if on_screen else maxf(_zoom_lo, minf(get_viewport_rect().size.x / gap.x, get_viewport_rect().size.y / gap.y))
+	var time := PAN_TIME if on_screen else clampf(HOP_TIME.x + a.distance_to(b) / HOP_SPEED, HOP_TIME.x, HOP_TIME.y)
+	_hop = {"from": a, "to": b, "z0": _cam.zoom.x, "fit": fit, "time": time}
+	_hop_u = 0.0
+
+
+func _boat_px(i: int) -> Vector2:
+	return (Vector2(_game.players[i].pos) + Vector2(0.5, 0.5)) * BLOCK
+
+
+## Places the boats, the camera and the preview, and fills in the HUD.
+func _show() -> void:
+	var g: RefCounted = _game
+	var focus := Vector2.ZERO
+	var who: int = _mover if _t < 1.0 else g.current
+	_view.shadows.clear()
+	_view.closed_sites = g.players[who].used_sites
+	_view.leg = g.players[who].leg
+	_chart.leg = g.players[who].leg
+	var started := true
+	for p: RefCounted in g.players:
+		started = started and p.leg > 0
+	_view.started = started
+	_chart.started = started
+	_view.ring_at = BoardView.NO_BLOCK if g.is_over() or _t < 1.0 or _hop_u < 1.0 else g.players[who].pos
+	_view.ring_colour = BoardView.SEAT_COLOURS[who]
+	for j in _from.size():
+		var p: RefCounted = g.players[j]
+		var shown: bool = p.place == 0 or _t < 1.0
+		# while a person previews wind cards, every boat trims to that wind
+		var w: int = (g.wind + _spend) % 8
+		var rest: Array = _view.rest_for(p.leg, p.pos, _start[j], p.site, _t >= 1.0 or _from[j] == p.pos)
+		var fin: Array = _view.finish_glide(g.players, j, _from[j], _t)
+		var at := _view.place_boat(j, Vector2(_from[j]), Vector2(p.pos), _t, shown, w, p.spinnaker_up, _blanketer(j) >= 0, rest[0], rest[1]) if fin.is_empty() else _view.place_boat(j, fin[0], fin[1], fin[2], true, w, p.spinnaker_up, false, fin[3], fin[4])
+		if j == who:
+			focus = at
+		if p.place == 0 and p.site < 0:
+			_view.shadows.append(p.pos - Rules.DIRS[g.wind])
+	if _t < 1.0 and not _dragging:
+		_cam.position = focus  # ride along with the boat gliding
+	elif _t >= 1.0 and _hop_u >= 1.0 and who != _cam_seat and not g.is_over() and not g.must_pass():
+		_hand_off(who)
+	_update_preview()
+	_view.redraw()
+	_wind.queue_redraw()
+	_wind.visible = not _chart.visible  # the chart has its own wind rose
+	if _chart.visible:
+		_chart.wind = (g.wind + _spend) % 8
+		_chart.boats.clear()
+		for j in _from.size():
+			var slot: Vector2i = _view.beach_slot(g.players, j)
+			if g.players[j].place == 0 or slot != BoardView.NO_BLOCK:
+				_chart.boats.append([Vector2(g.players[j].pos if slot == BoardView.NO_BLOCK else slot), BoardView.SEAT_COLOURS[j]])
+		var half := get_viewport_rect().size / _cam.zoom.x / BLOCK / 2
+		_chart.look = Rect2(_cam.get_screen_center_position() / BLOCK - Vector2(0.5, 0.5) - half, half * 2)
+		_chart.queue_redraw()
+	_fill_hud()
+
+
+## On a person's turn: the grid around their boat and the move preview.
+func _update_preview() -> void:
+	var i: int = _game.current
+	_view.grid_at = BoardView.NO_BLOCK
+	_view.moves = []
+	_view.hovered = -1
+	_view.illegal_at = BoardView.NO_BLOCK
+	_heading = -1
+	if _t < 1.0 or _hop_u < 1.0 or _game.is_over() or i >= _humans or _game.must_pass():
+		return
+	var me: Vector2i = _game.players[i].pos
+	var moves := {}  # heading -> path, legal headings only
+	for h in 8:
+		var path: Array = human_turn(_game, h, _spend, _raise, _camp)[1]
+		if not path.is_empty():
+			moves[h] = path
+	var centre := (Vector2(me) + Vector2(0.5, 0.5)) * BLOCK
+	var mouse_px := _aim * BLOCK if _aim != Vector2.INF else _view.get_local_mouse_position() - centre
+	# the aiming circle reaches a block past the farthest landing, so a long
+	# move (a spinnaker run) can be aimed at its end
+	var reach := PICK_RADIUS
+	for path: Array in moves.values():
+		reach = maxf(reach, ((Vector2(path[-1] - me)) * BLOCK).length() * _cam.zoom.x + BLOCK.x * _cam.zoom.x)
+	if mouse_px.length() * _cam.zoom.x <= reach:  # a circle on screen
+		_heading = pick_heading(mouse_px / BLOCK)
+	_legal = moves.has(_heading)
+	if _heading >= 0 and not _legal:
+		_view.illegal_at = me + Rules.DIRS[_heading]
+	_view.grid_at = me
+	_view.tint = BoardView.SEAT_COLOURS[i]
+	for h: int in moves:
+		if h == _heading:
+			_view.hovered = _view.moves.size()
+		_view.moves.append(moves[h])
+
+
+## The opponent whose sailing boat blankets boat i (in the block directly
+## upwind of it), or -1.
+func _blanketer(i: int) -> int:
+	var p: RefCounted = _game.players[i]
+	if p.place > 0 or p.site >= 0:
+		return -1
+	for j in _game.players.size():
+		var q: RefCounted = _game.players[j]
+		if j != i and q.place == 0 and q.site < 0 and q.pos == p.pos + Rules.DIRS[_game.wind]:
+			return j
+	return -1
+
+
+func _fill_hud() -> void:
+	var g: RefCounted = _game
+	var lines := PackedStringArray()
+	lines.append(_title)
+	if _bot == null:
+		lines.append("the bots are planning their routes...")
+	var i: int = g.current
+	var prompt := ""
+	if g.is_over():
+		prompt = "race over"
+	elif i < _humans:
+		prompt = "P%d to sail: point near your boat and click" % (i + 1)
+		if _my_turn():
+			prompt += "   " + _choices()
+	else:
+		prompt = "P%d (bot) is sailing" % (i + 1)
+	var wind := Rules.NAMES[g.wind] if _spend == 0 else "%s, turned to %s" % [Rules.NAMES[g.wind], Rules.NAMES[(g.wind + _spend) % 8]]
+	lines.append("round %d   wind from %s   %s" % [g.round_no, wind, prompt])
+	var legs: int = _board.shown_leg(_board.legs.size())
+	for j in g.players.size():
+		var p: RefCounted = g.players[j]
+		var ups := PackedStringArray()
+		for k in range(1, POINTS.size()):
+			if p.bonus[k] > 0:
+				ups.append(POINTS[k])
+		var status := ""
+		var by := _blanketer(j)
+		if by >= 0:
+			status = "blanketed by P%d" % (by + 1)
+		for k in g.players.size():
+			if _blanketer(k) == j:
+				status += "  blanketing P%d" % (k + 1)
+		if p.spinnaker_up:
+			status += "  spinnaker up"
+		if p.place > 0:
+			status = "FINISHED %d" % p.place
+		elif p.site >= 0:
+			status += "  camped"
+		elif p.skip > 0:
+			status += "  lobster pot, %d to go" % p.skip
+		lines.append("%sP%d %s  leg %d/%d  wind cards %2d  spinnakers %d  upgrades [%s]  hand %s  %s" % [">" if j == i else " ", j + 1, "you" if j < _humans else "bot", mini(_board.shown_leg(p.leg) + 1, legs), legs, p.wind_cards, p.spinnakers, ", ".join(ups), p.hand, status])
+	_hud.text = "\n".join(lines)
+	_log.text = "\n".join(g.events.slice(-8))
+	_log.reset_size()
+	_log.position = Vector2(6, get_viewport_rect().size.y - _log.size.y - 4)
+
+
+## The HUD readout of a person's choices for this move: spinnaker, wind cards
+## and, when the aimed move lands on a campsite, the camp prompt.
+func _choices() -> String:
+	var p: RefCounted = _game.players[_game.current]
+	var out := PackedStringArray()
+	if p.spinnaker_up:
+		out.append("spinnaker flying")
+	elif p.spinnakers > 0:
+		out.append("[S] spinnaker %s" % ("RAISE (broad reach or run)" if _raise else "off"))
+	out.append("[+/-] wind cards %d" % _spend)
+	if _game.legal_headings(_game.current, (_game.wind + _spend) % 8).is_empty():
+		out.append("no heading in this wind: [+] turn it, or [Enter] pass")
+	if _heading >= 0 and _legal:
+		var tp: Array = human_turn(_game, _heading, _spend, _raise, true)
+		if tp[0].camp:
+			var what := ("CAMP for a spinnaker" if _restock == "spinnaker" else "CAMP for wind cards") if _game.cfg.restock else "CAMP"
+			out.append("[C] campsite here: %s" % (what if _camp else "sail on"))
+	return "   ".join(out)
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 2
+	add_child(layer)
+	for l: Label in [_hud, _log]:
+		layer.add_child(l)
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 4)
+		l.add_theme_font_size_override("font_size", 11)
+	_hud.position = Vector2(6, 4)
+	layer.add_child(_wind)
+	_wind.draw.connect(func() -> void: if _game != null: BoardView.draw_wind(_wind, Vector2(get_viewport_rect().size.x - 34, 34), (_game.wind + _spend) % 8, Rules.DIRS))

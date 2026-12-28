@@ -1,0 +1,8 @@
+{
+	"description": "balsam fir, about 6.5 m. Pivot at the foot of the trunk.",
+	"camera": "board",
+	"canvas": [80, 112],
+	"pivot": [40, 102],
+	"palettes": {"painterly": "palettes/fir-painterly.json"},
+	"states": {"default": {"axes": {}}}
+}

@@ -1,0 +1,36 @@
+; Godot project settings. Display values follow context/context.md section 10.
+
+config_version=5
+
+[application]
+
+config/name="Mudskipper"
+run/main_scene="res://presentation/map_test.tscn"
+config/features=PackedStringArray("4.8")
+
+[display]
+
+; at least 960x540 (30 x 30 blocks of 32 x 18 px) at a whole-number scale;
+; presentation/screen_fit.gd grows the view to fill the window (no black bars).
+; presentation/screen_fit.gd makes it full screen at launch, unless
+; --windowed or --write-movie (frame checks) is given.
+window/size/viewport_width=960
+window/size/viewport_height=540
+; the windowed size, and the size of --write-movie frames
+window/size/window_width_override=1920
+window/size/window_height_override=1080
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/stretch/scale_mode="integer"
+
+[rendering]
+
+; 0 = nearest: no blurring of pixel art
+textures/canvas_textures/default_texture_filter=0
+; draw 2D things at whole game pixels, so half-pixel positions never blur
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true
+
+[autoload]
+
+ScreenFit="*res://presentation/screen_fit.gd"

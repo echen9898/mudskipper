@@ -1,0 +1,18 @@
+{
+	"format": 2,
+	"cameras": {
+		"board": {
+			"ppm": 10,
+			"elevation_deg": 34.2289
+		}
+	},
+	"assets": [
+		"boat/mudskipper",
+		"terrain/slab",
+		"trees/balsam_fir",
+		"trees/paper_birch",
+		"trees/pitch_pine",
+		"trees/spruce",
+		"trees/white_pine"
+	]
+}

@@ -1,0 +1,12 @@
+{
+	"ramps": {
+		"granite": ["3a3236", "6b5f62", "978a88", "c2b4ab"],
+		"beach": ["5e4a34", "a68a60", "d2b98a", "ecdcb2"],
+		"meadow": ["2c4420", "4d7030", "739a3f", "9fc25a"],
+		"forest": ["1f2b18", "354628", "4b5f33", "647a40"],
+		"rockweed": ["2a2414", "463a1c", "5e5024", "766a34"],
+		"wetsand": ["4a3e2e", "7a6648", "9c8762", "b8a37a"],
+		"slab": ["4e3c40", "8a706e", "b5998f", "d8c2b4"]
+	},
+	"parts": {"cliff": "granite"}
+}
