@@ -1298,3 +1298,24 @@ Leave for Eric: reefed sheets and night look, card names, the final day/night le
 Map art changes (19 to 21) go through the bake: rebake both maps and keep `test_every_map_baked_and_current` green. Placement of lighthouses, houses and wildlife comes from the board (seeded), so a map always looks the same.
 
 **Left for Eric tomorrow** (all in review.md): day/night lengths by feel, every visual item, the camp flow and pause/save, card names, and each call Claude made alone.
+
+**Built (night run, item 1): deck v3 and card worth.** `configs/rules/v3.json` now carries the deck v3 table (copies as in section 35). Engine: `Game.give(i, card)` (a card from the deck or from a tool), `loons` (an extra turn: the same player goes again), `full_moon` (held; sets `Player.moonlit`, used by the night rule), `spare_spinnaker`, Damp sleeping bag under restock = that camp restocks nothing; energy-only effects (oars' cost, the Nor'easter's drain) apply only when energy is on; with the deck off (`deck` empty) anchors draw nothing. Two cards changed after measuring (rules settings, so old setups are unchanged): **Ripped sail** lasts `ripped_moves` (4) moves instead of until the next camp (it cost 5.9 rounds), and **Out the oars** rows up to `oars_blocks` (2) blocks *before* the move (`oars_then_sail`), keeping a flying spinnaker (as the move itself it was worth nothing). The solver plays loons at once and searches rows. Tool: `tools/card_worth.gd` (paired games, deck off, one seat handed the card at round 3; `--cards=`, `--round=`).
+
+Card worth, v3 on standard_1, 400 paired games each (sd of a single game's difference about 3 to 5, so each mean is ±0.2 to 0.25):
+
+| Card | Rounds sooner | Places gained |
+| --- | --- | --- |
+| Borrowed spinnaker | +2.95 | +0.58 |
+| Radio check | +2.14 | +0.62 |
+| Friendly lobsterman | +1.85 | +0.47 |
+| Out the oars (row 2, then sail) | +1.42 | +0.28 |
+| Up with the loons | +1.11 | +0.26 |
+| Weather forecast | +1.11 | +0.20 |
+| Fog settles | +0.89 | +0.39 (it slows rivals) |
+| Nor'easter | +0.77 | +0.02 |
+| Full moon | 0 (no night in v3) | 0 |
+| Ripped sail (4 moves) | −1.23 | −0.26 |
+| Damp sleeping bag | −1.39 | −0.24 |
+| Lobster pot | −2.44 | −0.48 |
+
+**Deck average about +0.83 rounds per card drawn** (by copies; re-measure under the night rules, where Full moon counts). That is the anchor bonus for step 6.

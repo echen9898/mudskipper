@@ -130,3 +130,71 @@ func test_timeline_records_decisions() -> void:
 	var tl: Array[Dictionary] = g.players[0].timeline
 	check(tl.size() == 2 and tl[0].kind == "wind" and tl[0].n == 1 and tl[1].kind == "camp_cards", "a card, then a camp for cards: %s" % [tl])
 	check(tl[0].round == 1 and tl[0].leg == 0, "round 1, leg 0: %s" % [tl[0]])
+
+
+## Deck v3 (context section 35): the extra turn, the free row, the damp bag
+## costing a restock, a spare spinnaker.
+func test_deck_v3_cards() -> void:
+	var rows: Array[String] = ["######", "..C...", "S.....", "......"]
+	var g := Game.new(TestGame.new()._board(["######", "..C...", "S.....", ".....S"]), _v3(), 2)
+	g.wind = N
+	g.players[0].pos = Vector2i(1, 2)
+	g.players[1].pos = Vector2i(5, 3)
+	g.give(0, "loons")
+	var t := Game.Turn.new()
+	t.cards.append({"card": "loons"})
+	t.heading = 2  # E, a beam reach
+	check(g.play(t) == "", "play loons and sail")
+	check(g.current == 0, "loons: the same player goes again")
+	t = Game.Turn.new()
+	t.heading = 2
+	check(g.play(t) == "", "the extra turn")
+	check(g.current == 1, "then the turn passes on")
+	var h := Game.new(TestGame.new()._board(rows), _v3(), 1)
+	h.wind = N
+	h.players[0].pos = Vector2i(1, 2)
+	h.players[0].wind_cards = 0
+	h.give(0, "damp_bag")
+	t = Game.Turn.new()
+	t.heading = NE
+	t.camp = true
+	check(h.play(t) == "", "camp with a damp bag")
+	check(h.players[0].wind_cards == 0 and not h.players[0].damp, "damp bag: that camp restocks nothing")
+	var o := Game.new(TestGame.new()._board(rows), _v3(), 1)
+	o.wind = N
+	o.players[0].pos = Vector2i(2, 3)
+	for k in 6:
+		o.give(0, "oars")
+		t = Game.Turn.new()
+		t.cards.append({"card": "oars", "heading": 0 if k % 2 == 0 else 4})
+		check(o.play(t) == "", "row %d" % k)
+	check(o.players[0].energy == o.cfg.max_energy, "rowing is free without energy rules")
+	o.give(0, "spare_spinnaker")
+	o.give(0, "spare_spinnaker")
+	check(o.players[0].spinnakers == 2, "spare spinnakers stop at the limit: %d" % o.players[0].spinnakers)
+
+
+## Deck v3 settings: Out the oars rows before the move; Ripped sail mends
+## after ripped_moves moves.
+func test_oars_then_sail_and_ripped_moves() -> void:
+	var cfg := _v3()
+	cfg.oars_then_sail = true
+	cfg.ripped_moves = 2
+	var g := Game.new(TestGame.new()._board(["S.........", "..........", ".........."]), cfg, 1)
+	g.wind = N
+	g.players[0].pos = Vector2i(0, 2)
+	g.give(0, "oars")
+	var t := Game.Turn.new()
+	t.cards.append({"card": "oars", "heading": N})
+	t.heading = E
+	check(g.play(t) == "", "row north, then sail east")
+	check(g.players[0].pos == Vector2i(2, 1), "rowed 1 north, then a beam reach of 2 east: %s" % g.players[0].pos)
+	g.give(0, "ripped_sail")
+	for k in 2:
+		check(g.players[0].ripped, "still ripped before move %d" % (k + 1))
+		var from: Vector2i = g.players[0].pos
+		t = Game.Turn.new()
+		t.heading = E
+		check(g.play(t) == "", "sail with a ripped sail")
+		check(g.players[0].pos.x - from.x == 1, "a ripped beam reach goes 1")
+	check(not g.players[0].ripped, "mended after 2 moves")

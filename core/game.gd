@@ -20,7 +20,7 @@ extends RefCounted
 
 const Rules := preload("res://core/rules.gd")
 ## cards kept in hand and played on a later turn; the rest act when drawn
-const HELD: Array[String] = ["lobsterman", "fog", "oars", "noreaster"]
+const HELD: Array[String] = ["lobsterman", "fog", "oars", "noreaster", "loons", "full_moon"]
 const NE := 1
 
 
@@ -36,7 +36,9 @@ class Player:
 	var nights := 0  # turns still to miss at camp
 	var refill := 0  # energy gained on waking
 	var ripped := false  # Ripped sail: -1 block per move until the next camp
-	var damp := false  # Damp sleeping bag: the next camp costs a night or half its refill
+	var damp := false  # Damp sleeping bag: the next camp costs a night or half its refill (no restock under restock rules)
+	var ripped_left := 0  # moves until a Ripped sail mends itself (cfg.ripped_moves)
+	var moonlit := false  # Full moon played: full speed at night until morning
 	var place := 0  # finishing place; 0 while racing
 	var leg := 0  # index into board.legs of the area to reach next
 	var used_sites: Array[int] = []  # campsites camped at on this leg: closed to this boat until the next leg
@@ -60,7 +62,9 @@ class Player:
 class Turn:
 	## held cards to play first, in order. Each is {"card": id} plus:
 	## lobsterman {"heading", "blocks"}; fog {"moves": {player index: heading}};
-	## oars {"heading"} (the row is this turn's move); noreaster nothing
+	## oars {"heading", "blocks" (default 1)} (the row is this turn's move, or
+	## comes before it with cfg.oars_then_sail); noreaster, loons (an
+	## extra turn after this one), full_moon: nothing
 	var cards: Array[Dictionary] = []
 	var wind_cards := 0
 	var heading := -1  # -1 only when no heading is legal; ignored when adrift
@@ -86,6 +90,7 @@ var next_shift := 0  # the coming shift in 45-degree steps, + clockwise; public
 var _bag: Array[int] = []
 var _rng := RandomNumberGenerator.new()
 var _rowed := false
+var _extra := false  # Up with the loons played: the same player goes again
 
 
 func _init(board_: RefCounted, cfg_: RefCounted, n_players: int) -> void:
@@ -267,6 +272,11 @@ func play(t: Turn) -> String:
 			_load(saved)
 			return err
 	players[i].stats.turns += 1
+	if _extra and players[i].place == 0:
+		_extra = false
+		_log(i, "takes an extra turn")
+		return ""
+	_extra = false
 	_next()
 	return ""
 
@@ -274,6 +284,7 @@ func play(t: Turn) -> String:
 func _take_turn(i: int, t: Turn) -> String:
 	var p := players[i]
 	_rowed = false
+	_extra = false
 	for c in t.cards:
 		var err := _play_card(i, c)
 		if err != "":
@@ -334,6 +345,9 @@ func _sail(i: int, t: Turn) -> String:
 	p.energy = maxi(0, p.energy - cfg.energy_cost[off])
 	if tired:
 		p.stats.tired_moves += 1
+	if p.ripped and p.ripped_left > 0:
+		p.ripped_left -= 1
+		p.ripped = p.ripped_left > 0
 	_log(i, "sails %s %d to %s, energy %d%s" % [Rules.NAMES[t.heading], path.size(), path[-1], p.energy, " (spinnaker)" if p.spinnaker_up else ""])
 	_travel(i, path)
 	return ""
@@ -356,7 +370,10 @@ func _camp(i: int, t: Turn) -> String:
 			players[j].wind_cards += cfg.raft_fee
 			p.stats.rafts += 1
 			_log(i, "rafts up with P%d" % (j + 1))
-	if cfg.restock:
+	if cfg.restock and p.damp:
+		p.damp = false
+		_log(i, "camps in a damp sleeping bag: no restock")
+	elif cfg.restock:
 		if t.restock == "spinnaker":
 			if p.spinnakers >= cfg.max_spinnakers:
 				return "already carrying %d spinnakers" % cfg.max_spinnakers
@@ -375,7 +392,7 @@ func _camp(i: int, t: Turn) -> String:
 		return ""
 	_upgrade(i)
 	var gain := camp_gain(s, wind)
-	p.nights = 2 if p.ripped else 1
+	p.nights = 2 if p.ripped and not cfg.restock else 1  # deck v3 dropped the extra night
 	if p.damp:
 		if t.damp_night:
 			p.nights += 1
@@ -419,22 +436,32 @@ func _play_card(i: int, c: Dictionary) -> String:
 				q.pos = path[-1]
 				_log(i, "sails P%d to %s in the fog" % [j + 1, q.pos])
 		"oars":
-			if p.energy < cfg.oars_cost:
-				return "rowing takes %d energy" % cfg.oars_cost
-			var path := Rules.walk(board, p.pos, c.get("heading", -1), 1, boats(i))
-			if path.is_empty():
+			var cost: int = cfg.oars_cost if _energy_on() else 0
+			if p.energy < cost:
+				return "rowing takes %d energy" % cost
+			var n: int = c.get("blocks", 1)
+			if n < 1 or n > cfg.oars_blocks:
+				return "a row is 1 to %d blocks" % cfg.oars_blocks
+			var path := Rules.walk(board, p.pos, c.get("heading", -1), n, boats(i))
+			if path.size() < n:
 				return "can't row that way"
 			_use(i, card)
-			p.energy -= cfg.oars_cost
-			p.spinnaker_up = false
-			_rowed = true
+			p.energy -= cost
+			p.spinnaker_up = p.spinnaker_up and cfg.oars_then_sail  # a row before the move keeps a flying spinnaker
+			_rowed = not cfg.oars_then_sail
 			_travel(i, path)
 		"noreaster":
 			_use(i, card)
 			wind = NE
 			for j in players.size():
-				if _sailing(j):
+				if _sailing(j) and _energy_on():
 					players[j].energy = maxi(0, players[j].energy - 1)
+		"loons":
+			_use(i, card)
+			_extra = true
+		"full_moon":
+			_use(i, card)
+			p.moonlit = true
 		_:
 			return "%s can't be played" % card
 	return ""
@@ -474,7 +501,8 @@ func _reach(i: int, from: Vector2i) -> bool:
 
 
 func _draw(i: int) -> void:
-	var p := players[i]
+	if cfg.deck.is_empty():
+		return  # deck off: anchors draw nothing (played cards don't come back)
 	if deck.is_empty():
 		deck = discard
 		discard = []
@@ -482,18 +510,25 @@ func _draw(i: int) -> void:
 	if deck.is_empty():
 		return
 	var card: String = deck.pop_back()
-	p.stats.cards += 1
+	players[i].stats.cards += 1
 	card_counts[card] = card_counts.get(card, 0) + 1
 	_log(i, "draws %s" % card)
+	give(i, card)
+	if not HELD.has(card) or not players[i].hand.has(card):
+		discard.append(card)
+
+
+## Player i gets `card` (from the deck, or handed over by a tool measuring
+## what a card is worth): a held card goes to the hand if there is room (else
+## it is lost), any other acts now. Doesn't touch the deck or discard.
+func give(i: int, card: String) -> void:
+	var p := players[i]
 	if HELD.has(card):
+		# ponytail: a full hand loses the new card; let the player choose
+		# which to keep if that feels bad in play
 		if p.hand.size() < cfg.hand_limit:
 			p.hand.append(card)
-		else:
-			# ponytail: a full hand discards the new card; let the player
-			# choose which to keep if that feels bad in play
-			discard.append(card)
 		return
-	discard.append(card)
 	match card:
 		"cocoa":
 			p.energy = mini(cfg.max_energy, p.energy + cfg.cocoa_energy)
@@ -508,8 +543,11 @@ func _draw(i: int) -> void:
 			p.skip = 2
 		"ripped_sail":
 			p.ripped = true
+			p.ripped_left = cfg.ripped_moves
 		"damp_bag":
 			p.damp = true
+		"spare_spinnaker":
+			p.spinnakers = mini(maxi(cfg.max_spinnakers, cfg.spinnakers), p.spinnakers + 1)
 
 
 ## Advances the weather track at the start of a round, shifting the wind when
@@ -611,6 +649,11 @@ func _next() -> void:
 			_weather()
 		if players[current].place == 0:
 			return
+
+
+## True if moves cost energy (rules before v3).
+func _energy_on() -> bool:
+	return cfg.energy_cost.max() > 0 or cfg.drift_energy > 0
 
 
 ## True if player j is racing and not camped: under sail, so it blankets.

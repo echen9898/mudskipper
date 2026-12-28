@@ -332,6 +332,8 @@ func choose(g: RefCounted) -> RefCounted:
 	var from: Vector2i = p.pos
 	var leg: int = p.leg
 	var w0: int = g.wind
+	if p.hand.has("loons"):
+		t.cards.append({"card": "loons"})  # an extra turn is never worse now than later
 	var best := _search(g, i, from, leg, w0)
 	if p.hand.has("lobsterman"):
 		for h in 8:
@@ -359,7 +361,22 @@ func choose(g: RefCounted) -> RefCounted:
 		if ne.score < best.score - 1.0:
 			t.cards.append({"card": "noreaster"})
 			best = ne
-	if p.hand.has("oars") and p.energy >= g.cfg.oars_cost:
+			w0 = Game.NE
+	if p.hand.has("oars") and g.cfg.oars_then_sail:
+		var row_best := best
+		for h in 8:
+			for n in range(1, g.cfg.oars_blocks + 1):
+				var path := Rules.walk(_board, from, h, n, g.boats(i))
+				if path.size() < n or _leg_after(leg, from, path) != leg:
+					continue
+				var r := _search(g, i, path[-1], leg, w0)  # w0: after a Nor'easter, if played
+				if r.score < row_best.score - 0.5:
+					row_best = r
+					row_best.row = [h, n]
+		if row_best.has("row"):
+			t.cards.append({"card": "oars", "heading": row_best.row[0], "blocks": row_best.row[1]})
+			best = row_best
+	elif p.hand.has("oars") and p.energy >= g.cfg.oars_cost:
 		var vl := _values(leg, p.used_sites)
 		for h in 8:
 			var path := Rules.walk(_board, from, h, 1, g.boats(i))

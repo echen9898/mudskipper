@@ -14,6 +14,12 @@ var max_energy := 10
 ## most, so upwind legs empty you and camps get planned round the wind
 var energy_cost: Array[int] = [0, 2, 1, 1, 1]
 var oars_cost := 2
+## deck v3 (context section 35): Out the oars rows 1 block before the move
+## instead of being the move
+var oars_then_sail := false
+var oars_blocks := 1  # the most a row goes (a turn's "blocks" says how far)
+## Ripped sail lasts this many moves; 0 = until the next camp (as before)
+var ripped_moves := 0
 ## 0: out of energy means tired moves, 1 block shorter (v0). Above 0: "adrift"
 ## (on trial, context section 15): at 0 energy the turn is a forced drift of 1
 ## block downwind that gains this much energy; cards can still be played
