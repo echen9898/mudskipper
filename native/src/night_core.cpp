@@ -3,7 +3,9 @@
 #include <godot_cpp/core/class_db.hpp>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <thread>
 
 using namespace godot;
 
@@ -79,6 +81,16 @@ void NightCore::setup(const PackedInt32Array &dims, double p_p, const PackedInt3
 			site_block[site[k]] = k;
 		}
 	}
+	// readers[f]: the phases whose values read phase f's: the one before, and
+	// night phases whose reefed move and rests end in f
+	readers.assign(C, {});
+	for (int g = 0; g < C; g++) {
+		readers[(g + 1) % C].push_back(g);
+		const int gm = (g + 1 + rests[g]) % C;
+		if (g >= D && gm != (g + 1) % C) {
+			readers[gm].push_back(g);
+		}
+	}
 	plain.assign(nl, {});
 	plain_c.assign(nl, {});
 }
@@ -95,10 +107,13 @@ double NightCore::camp_next(const float *vl, const float *cvl, int st, int k, in
 	return minf(vl[vi(k, 0, w, std::min(c + pts, nc - 1), s, 0)], trade_spin(vl, k, 0, pts, w, c, s));
 }
 
-// NightSolver._update_night
-double NightCore::update(int k, int leg, std::vector<float> &v, std::vector<float> &cv, const std::vector<uint8_t> &excluded, std::vector<float> &a) const {
+// NightSolver._update_night: the sailing states of block k in phase f, then
+// the camp states of the site there in phase f. Reads only other phases' values
+// (and block k's own sailing values in phase f, for the camp), so the blocks of
+// one phase may be updated in any order, or at once.
+double NightCore::update(int k, int f, int leg, std::vector<float> &v, std::vector<float> &cv, const std::vector<uint8_t> &excluded, std::vector<float> &a) const {
 	double change = 0.0;
-	for (int f = 0; f < C; f++) {
+	{
 		const bool night = f >= D;
 		const int f1 = (f + 1) % C;
 		const bool day_next = f1 < D;
@@ -215,10 +230,10 @@ double NightCore::update(int k, int leg, std::vector<float> &v, std::vector<floa
 	if (st < 0 || (!excluded.empty() && excluded[st])) {
 		return change;
 	}
-	for (int f = 0; f < C; f++) {
+	{
 		const bool night = f >= D;
 		if (!night && f < D - dusk) {
-			continue;
+			return change;
 		}
 		const int f1 = (f + 1) % C;
 		for (int pts = 0; pts <= cmax; pts++) {
@@ -246,16 +261,23 @@ double NightCore::update(int k, int leg, std::vector<float> &v, std::vector<floa
 	return change;
 }
 
-// NightSolver._solve_night
+// NightSolver._solve_night: value iteration by phase. Every turn moves the
+// phase on (a move, a reefed move and its rests, a night at camp), so the
+// values of phase f depend only on later phases': sweep the phases backwards,
+// round the cycle, updating the blocks marked in each, until none is marked.
+// A block whose values change by more than EPS marks itself and its
+// predecessors in the phases that read phase f. The blocks of one phase are
+// independent, so they are updated on several threads, with the same values as
+// on one.
 void NightCore::solve(int leg, const std::vector<uint8_t> &excluded, bool warm, std::vector<float> &v, std::vector<float> &cv) const {
-	std::vector<int> queue;
-	std::vector<uint8_t> queued(nb, 0);
+	std::vector<std::vector<uint8_t>> dirty(C, std::vector<uint8_t>(nb, 0));
 	if (!warm) {
 		v.assign((size_t)nb * bs, (float)BIG);
 		cv.assign((size_t)std::max(1, nsites * csz), (float)BIG);
-		for (int k : water) {
-			queue.push_back(k);
-			queued[k] = 1;
+		for (int f = 0; f < C; f++) {
+			for (int k : water) {
+				dirty[f][k] = 1;
+			}
 		}
 	} else {
 		v = plain[leg];
@@ -264,26 +286,68 @@ void NightCore::solve(int leg, const std::vector<uint8_t> &excluded, bool warm, 
 			if (excluded[s]) {
 				const int at = site_block[s];
 				for (int i = pred_start[at]; i < pred_start[at + 1]; i++) {
-					const int j = pred_list[i];
-					if (!queued[j]) {
-						queue.push_back(j);
-						queued[j] = 1;
+					for (int f = 0; f < C; f++) {
+						dirty[f][pred_list[i]] = 1;
 					}
 				}
 			}
 		}
 	}
-	std::vector<float> a(ps);
-	size_t head = 0;
-	while (head < queue.size()) {
-		const int k = queue[head++];
-		queued[k] = 0;
-		if (update(k, leg, v, cv, excluded, a) > EPS) {
-			for (int i = pred_start[k]; i < pred_start[k + 1]; i++) {
-				const int j = pred_list[i];
-				if (!queued[j]) {
-					queue.push_back(j);
-					queued[j] = 1;
+	const int threads = std::max(1, std::min(16, (int)std::thread::hardware_concurrency()));
+	std::vector<std::vector<float>> as(threads, std::vector<float>(ps));
+	std::vector<int> list;
+	std::vector<uint8_t> changed;
+	bool any = true;
+	while (any) {
+		any = false;
+		for (int f = C - 1; f >= 0; f--) {
+			list.clear();
+			for (int k : water) {
+				if (dirty[f][k]) {
+					list.push_back(k);
+					dirty[f][k] = 0;
+				}
+			}
+			if (list.empty()) {
+				continue;
+			}
+			any = true;
+			changed.assign(list.size(), 0);
+			auto work = [&](int t, std::atomic<size_t> *next) {
+				for (;;) {
+					const size_t i0 = next->fetch_add(64);
+					if (i0 >= list.size()) {
+						return;
+					}
+					const size_t i1 = std::min(list.size(), i0 + 64);
+					for (size_t i = i0; i < i1; i++) {
+						changed[i] = update(list[i], f, leg, v, cv, excluded, as[t]) > EPS;
+					}
+				}
+			};
+			std::atomic<size_t> next(0);
+			if (threads == 1 || list.size() < 256) {
+				work(0, &next);
+			} else {
+				std::vector<std::thread> pool;
+				for (int t = 1; t < threads; t++) {
+					pool.emplace_back(work, t, &next);
+				}
+				work(0, &next);
+				for (std::thread &th : pool) {
+					th.join();
+				}
+			}
+			for (size_t i = 0; i < list.size(); i++) {
+				if (!changed[i]) {
+					continue;
+				}
+				const int k = list[i];
+				for (int f2 : readers[f]) {
+					dirty[f2][k] = 1;
+					for (int q = pred_start[k]; q < pred_start[k + 1]; q++) {
+						dirty[f2][pred_list[q]] = 1;
+					}
 				}
 			}
 		}

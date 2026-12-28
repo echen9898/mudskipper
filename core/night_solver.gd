@@ -37,6 +37,7 @@ var _cmax := 0  # camp_max
 var _ps := 0  # floats per phase in a block's sailing values
 var _csz := 0  # floats per campsite in the camp values
 var _rests := PackedInt32Array()  # per phase: rest turns after a reefed move then
+var _readers: Array[PackedInt32Array] = []  # per phase: the phases that read it
 var _binom: Array[PackedFloat64Array] = []  # [m][j]: chance the wind veers j times in m rounds
 ## per (wind, block, heading): end block of a 1-block move (night), or -1;
 ## and per starting leg the leg after it
@@ -77,6 +78,14 @@ func _build() -> void:
 		for j in m + 1:
 			row.append(_choose(m, j) * pow(_p, j) * pow(1.0 - _p, m - j))
 		_binom.append(row)
+	# per phase: the phases whose values read it (the one before, and night
+	# phases whose reefed move and rests end there)
+	_readers.resize(_C)
+	for g in _C:
+		_readers[(g + 1) % _C].append(g)
+		var gm := (g + 1 + _rests[g]) % _C
+		if g >= _D and gm != (g + 1) % _C:
+			_readers[gm].append(g)
 	var t0 := Time.get_ticks_msec()
 	_tables()
 	_night_tables()
@@ -172,21 +181,28 @@ func _trade_spin(vl: PackedFloat32Array, k: int, f: int, pts: int, w: int, c: in
 
 ## Values (sailing, camp) for leg `leg`, camping at no site marked in
 ## `excluded`; warm = [v, cv] of this leg's plain values to re-settle from.
+## Value iteration by phase: every turn moves the phase on, so phase f's values
+## depend only on later phases'. Sweep the phases backwards, round the cycle,
+## updating the blocks marked in each, until none is marked; a block whose
+## values change by more than EPS marks itself and its predecessors in the
+## phases that read phase f (_readers). The blocks of one phase are
+## independent (NightCore updates them on several threads).
 ## The GDScript kernel: the reference for NightCore, slow (tests only).
 func _solve_night(leg: int, excluded: PackedByteArray, warm: Array) -> Array:
 	var v := PackedFloat32Array()
 	var cv := PackedFloat32Array()
-	var queue := PackedInt32Array()
-	var queued := PackedByteArray()
-	queued.resize(_nb)
+	var dirty: Array[PackedByteArray] = []
+	dirty.resize(_C)
+	for f in _C:
+		dirty[f].resize(_nb)
 	if warm.is_empty():
 		v.resize(_nb * _bs)
 		v.fill(BIG)
 		cv.resize(maxi(1, _board.campsites.size() * _csz))
 		cv.fill(BIG)
-		for k in _water:
-			queue.append(k)
-			queued[k] = 1
+		for f in _C:
+			for k in _water:
+				dirty[f][k] = 1
 	else:
 		v = warm[0].duplicate()
 		cv = warm[1].duplicate()
@@ -194,136 +210,139 @@ func _solve_night(leg: int, excluded: PackedByteArray, warm: Array) -> Array:
 			if excluded[s]:
 				var at: Vector2i = _board.campsites[s].pos
 				for j in _pred[at.y * _board.width + at.x]:
-					if not queued[j]:
-						queue.append(j)
-						queued[j] = 1
-	var head := 0
+					for f in _C:
+						dirty[f][j] = 1
 	var a := PackedFloat32Array()
 	a.resize(_ps)
-	while head < queue.size() and not stop:
-		var k := queue[head]
-		head += 1
-		queued[k] = 0
-		if _update_night(k, leg, v, cv, excluded, a) > EPS:
-			for j in _pred[k]:
-				if not queued[j]:
-					queue.append(j)
-					queued[j] = 1
+	var any := true
+	while any and not stop:
+		any = false
+		for f in range(_C - 1, -1, -1):
+			var changed := PackedInt32Array()
+			for k in _water:
+				if not dirty[f][k]:
+					continue
+				dirty[f][k] = 0
+				any = true
+				if _update_night(k, f, leg, v, cv, excluded, a) > EPS:
+					changed.append(k)
+			for k in changed:
+				for f2 in _readers[f]:
+					dirty[f2][k] = 1
+					for j in _pred[k]:
+						dirty[f2][j] = 1
 	return [v, cv]
 
 
-## One update of every sailing state at block k, then of the camp states of
-## the site there, on leg `leg`. Returns the largest change.
-func _update_night(k: int, leg: int, v: PackedFloat32Array, cv: PackedFloat32Array, excluded: PackedByteArray, a: PackedFloat32Array) -> float:
+## One update of every sailing state at block k in phase f, then of the camp
+## states of the site there in phase f, on leg `leg`. Returns the largest
+## change.
+func _update_night(k: int, f: int, leg: int, v: PackedFloat32Array, cv: PackedFloat32Array, excluded: PackedByteArray, a: PackedFloat32Array) -> float:
 	var change := 0.0
 	var smax := _ns - 1
-	for f in _C:
-		var night := f >= _D
-		var f1 := (f + 1) % _C
-		var day_next := f1 < _D
-		var m := 1 + _rests[f]
-		var fm := (f + m) % _C
-		var dusk_ok := night or f >= _D - _dusk
-		a.fill(BIG)
-		for w2 in 8:
-			var any := false
-			for h in 8:
-				var off := Rules.off_wind(h, w2)
-				if off == 0:
+	var night := f >= _D
+	var f1 := (f + 1) % _C
+	var day_next := f1 < _D
+	var m := 1 + _rests[f]
+	var fm := (f + m) % _C
+	var dusk_ok := night or f >= _D - _dusk
+	a.fill(BIG)
+	for w2 in 8:
+		var any := false
+		for h in 8:
+			var off := Rules.off_wind(h, w2)
+			if off == 0:
+				continue
+			var j := (w2 * _nb + k) * 8 + h
+			for kind in (1 if night else 2):
+				var e: int = _end1[j] if night else (_end[j] if kind == 0 else _spin[j])
+				if e < 0:
 					continue
-				var j := (w2 * _nb + k) * 8 + h
-				for kind in (1 if night else 2):
-					var e: int = _end1[j] if night else (_end[j] if kind == 0 else _spin[j])
-					if e < 0:
-						continue
-					any = true
-					var leg2: int = _end1_leg[j * _nl + leg] if night else (_end_leg if kind == 0 else _spin_leg)[j * _nl + leg]
-					for s in _ns:
-						for u in 2:
-							var s2 := s
-							var u2 := 0
-							if not night:
-								if kind == 0:
-									if off >= 3 and u == 1:
-										continue
+				any = true
+				var leg2: int = _end1_leg[j * _nl + leg] if night else (_end_leg if kind == 0 else _spin_leg)[j * _nl + leg]
+				for s in _ns:
+					for u in 2:
+						var s2 := s
+						var u2 := 0
+						if not night:
+							if kind == 0:
+								if off >= 3 and u == 1:
+									continue
+							else:
+								if u == 1:
+									s2 = s
+								elif s > 0:
+									s2 = s - 1
 								else:
-									if u == 1:
-										s2 = s
-									elif s > 0:
-										s2 = s - 1
-									else:
-										continue
-									u2 = 1
-							var slot := w2 * _ws + s * 2 + u
-							if leg2 == _nl:
-								for c in _nc:
-									a[slot + c * _cs] = minf(a[slot + c * _cs], 1.0)
-								continue
-							var vl: PackedFloat32Array = v if leg2 == leg else _v[leg2]
-							var cvl: PackedFloat32Array = cv if leg2 == leg else _cv[leg2]
-							var site := _site[e]
-							var camp := dusk_ok and site >= 0 and not (leg2 == leg and not excluded.is_empty() and excluded[site])
-							var un := u2 if day_next else 0
+									continue
+								u2 = 1
+						var slot := w2 * _ws + s * 2 + u
+						if leg2 == _nl:
 							for c in _nc:
-								var val: float
-								if night:
-									val = m
-									for jj in m + 1:
-										val += _binom[m][jj] * vl[_vi(e, fm, w2 + jj, c, s2, 0)]
-								else:
-									val = 1.0
-									for jj in 2:
-										val += _binom[1][jj] * vl[_vi(e, f1, w2 + jj, c, s2, un)]
-								if camp:
-									var pts := 1 if night else 0
-									var cval := 1.0
-									for jj in 2:
-										cval += _binom[1][jj] * _camp_next(vl, cvl, site, e, f1, pts, w2 + jj, c, s2)
-									val = minf(val, cval)
-								if val < a[slot + c * _cs]:
-									a[slot + c * _cs] = val
-			if not any:  # boxed in: the turn is lost, waiting for the wind
-				for c in _nc:
-					for s in _ns:
-						for u in 2:
-							var un := u if day_next and not night else 0
-							var val := 1.0
-							for jj in 2:
-								val += _binom[1][jj] * v[_vi(k, f1, w2 + jj, c, s, un)]
-							a[w2 * _ws + c * _cs + s * 2 + u] = val
-		var kb := k * _bs + f * _ps
-		for w in 8:
+								a[slot + c * _cs] = minf(a[slot + c * _cs], 1.0)
+							continue
+						var vl: PackedFloat32Array = v if leg2 == leg else _v[leg2]
+						var cvl: PackedFloat32Array = cv if leg2 == leg else _cv[leg2]
+						var site := _site[e]
+						var camp := dusk_ok and site >= 0 and not (leg2 == leg and not excluded.is_empty() and excluded[site])
+						var un := u2 if day_next else 0
+						for c in _nc:
+							var val: float
+							if night:
+								val = m
+								for jj in m + 1:
+									val += _binom[m][jj] * vl[_vi(e, fm, w2 + jj, c, s2, 0)]
+							else:
+								val = 1.0
+								for jj in 2:
+									val += _binom[1][jj] * vl[_vi(e, f1, w2 + jj, c, s2, un)]
+							if camp:
+								var pts := 1 if night else 0
+								var cval := 1.0
+								for jj in 2:
+									cval += _binom[1][jj] * _camp_next(vl, cvl, site, e, f1, pts, w2 + jj, c, s2)
+								val = minf(val, cval)
+							if val < a[slot + c * _cs]:
+								a[slot + c * _cs] = val
+		if not any:  # boxed in: the turn is lost, waiting for the wind
 			for c in _nc:
-				for su in _cs:
-					var best := BIG
-					for n in c + 1:
-						best = minf(best, a[((w + n) % 8) * _ws + (c - n) * _cs + su])
-					var at := kb + w * _ws + c * _cs + su
-					change = maxf(change, absf(v[at] - best))
-					v[at] = best
+				for s in _ns:
+					for u in 2:
+						var un := u if day_next and not night else 0
+						var val := 1.0
+						for jj in 2:
+							val += _binom[1][jj] * v[_vi(k, f1, w2 + jj, c, s, un)]
+						a[w2 * _ws + c * _cs + s * 2 + u] = val
+	var kb := k * _bs + f * _ps
+	for w in 8:
+		for c in _nc:
+			for su in _cs:
+				var best := BIG
+				for n in c + 1:
+					best = minf(best, a[((w + n) % 8) * _ws + (c - n) * _cs + su])
+				var at := kb + w * _ws + c * _cs + su
+				change = maxf(change, absf(v[at] - best))
+				v[at] = best
 	var site := _site[k]
 	if site < 0 or (not excluded.is_empty() and excluded[site]):
 		return change
-	for f in _C:
-		var night := f >= _D
-		if not night and f < _D - _dusk:
-			continue
-		var f1 := (f + 1) % _C
-		for pts in _cmax + 1:
-			var pts1 := mini(pts + 1, _cmax) if night else pts
-			for w in 8:
-				for c in _nc:
-					for s in _ns:
-						var val := 1.0
-						for jj in 2:
-							val += _binom[1][jj] * _camp_next(v, cv, site, k, f1, pts1, w + jj, c, s)
-						if night:
-							val = minf(val, v[_vi(k, f, w, mini(c + pts, _nc - 1), s, 0)])
-							val = minf(val, _trade_spin(v, k, f, pts, w, c, s))
-						val = minf(val, BIG)
-						var at := _ci(site, f, pts, w, c, s)
-						change = maxf(change, absf(cv[at] - val))
-						cv[at] = val
+	if not night and f < _D - _dusk:
+		return change
+	for pts in _cmax + 1:
+		var pts1 := mini(pts + 1, _cmax) if night else pts
+		for w in 8:
+			for c in _nc:
+				for s in _ns:
+					var val := 1.0
+					for jj in 2:
+						val += _binom[1][jj] * _camp_next(v, cv, site, k, f1, pts1, w + jj, c, s)
+					if night:
+						val = minf(val, v[_vi(k, f, w, mini(c + pts, _nc - 1), s, 0)])
+						val = minf(val, _trade_spin(v, k, f, pts, w, c, s))
+					val = minf(val, BIG)
+					var at := _ci(site, f, pts, w, c, s)
+					change = maxf(change, absf(cv[at] - val))
+					cv[at] = val
 	return change
 
 
