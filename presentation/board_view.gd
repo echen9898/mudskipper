@@ -543,6 +543,45 @@ static func draw_wind(ci: CanvasItem, at: Vector2, w: int, dirs: Array[Vector2i]
 	ci.draw_circle(at, 2.5, red)
 
 
+## A campsite icon centred at c (context section 36, item 10): an A-frame
+## tent, two-tone canvas, dark door, a pennant on the pole, over a soft
+## shadow; grey when closed to the boat to move.
+static func draw_tent(ci: CanvasItem, c: Vector2, closed: bool) -> void:
+	var lit := Color(0.62, 0.62, 0.62) if closed else CAMP
+	var shade := lit.darkened(0.3)
+	var ink := Color("1d1a26")
+	ci.draw_set_transform(c + Vector2(0, 6), 0.0, Vector2(1.0, 0.35))
+	ci.draw_circle(Vector2.ZERO, 9, Color(0, 0, 0, 0.3))
+	ci.draw_set_transform(Vector2.ZERO)
+	var top := c + Vector2(0, -7)
+	var l := c + Vector2(-8, 5)
+	var r := c + Vector2(8, 5)
+	ci.draw_colored_polygon(PackedVector2Array([top, c + Vector2(0, 5), l]), lit)
+	ci.draw_colored_polygon(PackedVector2Array([top, r, c + Vector2(0, 5)]), shade)
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -2), c + Vector2(2.5, 5), c + Vector2(-2.5, 5)]), ink)
+	ci.draw_polyline(PackedVector2Array([l, top, r, l]), ink, 1.0)
+	ci.draw_line(top, top + Vector2(0, -4), ink, 1.0)
+	if not closed:
+		ci.draw_colored_polygon(PackedVector2Array([top + Vector2(0, -4), top + Vector2(4, -3), top + Vector2(0, -2)]), ANCHOR)
+
+
+## A Sailors' Luck marker centred at c: a navy medallion with a gold rim and
+## a white anchor (shank, ring, stock and curved arms).
+static func draw_luck(ci: CanvasItem, c: Vector2) -> void:
+	var ink := Color("1d1a26")
+	var gold := Color("e8c060")
+	ci.draw_circle(c, 7.5, ink)
+	ci.draw_circle(c, 6.5, gold)
+	ci.draw_circle(c, 5.2, Color("24406e"))
+	var w := Color.WHITE
+	ci.draw_arc(c + Vector2(0, -3.6), 1.1, 0, TAU, 8, w, 1.0)
+	ci.draw_line(c + Vector2(0, -2.5), c + Vector2(0, 3.6), w, 1.2)
+	ci.draw_line(c + Vector2(-2.2, -1.4), c + Vector2(2.2, -1.4), w, 1.0)
+	ci.draw_arc(c + Vector2(0, 0.6), 3.2, PI * 0.15, PI * 0.85, 8, w, 1.2)
+	ci.draw_line(c + Vector2(-3.0, 1.6), c + Vector2(-3.6, 0.6), w, 1.0)
+	ci.draw_line(c + Vector2(3.0, 1.6), c + Vector2(3.6, 0.6), w, 1.0)
+
+
 ## Grid, route areas, campsites, anchors and the move preview, on the overlay
 ## between water and land.
 func _draw_overlay() -> void:
@@ -581,14 +620,9 @@ func _draw_overlay() -> void:
 	for k in _board.campsites.size():
 		var s: RefCounted = _board.campsites[k]
 		var c := (Vector2(s.pos) + Vector2(0.5, 0.5)) * BLOCK
-		# a small tent: a triangle with its door facing away from the land
-		o.draw_colored_polygon(PackedVector2Array([c + Vector2(-7, 5), c + Vector2(7, 5), c + Vector2(0, -7)]), Color(0.45, 0.45, 0.45) if closed_sites.has(k) else CAMP)
-		o.draw_polyline(PackedVector2Array([c + Vector2(-7, 5), c + Vector2(0, -7), c + Vector2(7, 5), c + Vector2(-7, 5)]), Color.BLACK, 1.0)
+		draw_tent(o, c, closed_sites.has(k))
 	for a: Vector2i in _board.anchors:
-		var c := (Vector2(a) + Vector2(0.5, 0.5)) * BLOCK
-		o.draw_circle(c, 6, Color.BLACK)
-		o.draw_circle(c, 5, ANCHOR)
-		o.draw_string(font, c + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
+		draw_luck(o, (Vector2(a) + Vector2(0.5, 0.5)) * BLOCK)
 	var lit: Array = moves[hovered] if hovered >= 0 else []
 	if lit != _pulsed:
 		_pulsed = lit

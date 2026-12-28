@@ -368,6 +368,15 @@ func choose(g: RefCounted) -> RefCounted:
 	var p: RefCounted = g.players[i]
 	if p.site >= 0 and g.is_night() and not g.must_pass():
 		return _camp_turn(g, i)
+	if p.hand.has("full_moon") and g.is_night() and not p.moonlit and not g.must_pass():
+		# ponytail: played at the first night turn at sea, and the turn is
+		# searched at full speed (moonlit set while choosing); the values
+		# still count a reefed night after it
+		p.moonlit = true
+		var t: RefCounted = super.choose(g)
+		p.moonlit = false
+		t.cards.push_front({"card": "full_moon"})
+		return t
 	return super.choose(g)
 
 
@@ -419,10 +428,11 @@ func _search(g: RefCounted, i: int, from: Vector2i, leg: int, w0: int, c0: int =
 	used.sort()
 	var here := _pair(leg, used)
 	var f := _phase
-	var night := f >= _D
+	var dark := f >= _D
+	var night: bool = dark and not p.moonlit  # reefed: a moonlit boat sails as by day
 	var f1 := (f + 1) % _C
 	var m: int = 1 + _rests[f]
-	var dusk_ok := night or f >= _D - _dusk
+	var dusk_ok := dark or f >= _D - _dusk
 	for n in mini(cards, 7) + 1:
 		var w := (w0 + n) % 8
 		var c: int = mini(cards - n, _nc - 1)
@@ -462,7 +472,7 @@ func _search(g: RefCounted, i: int, from: Vector2i, leg: int, w0: int, c0: int =
 								continue
 							score = 1.0
 							for jj in 2:
-								score += _binom[1][jj] * _camp_next(pair[0], pair[1], site, e, f1, 1 if night else 0, w + jj, c, s)
+								score += _binom[1][jj] * _camp_next(pair[0], pair[1], site, e, f1, 1 if dark else 0, w + jj, c, s)
 					score += rng.randf() * noise - _luck(g, path)
 					if score < best.score:
 						best = {"score": score, "n": n, "heading": h, "raise": raise, "camp": camp, "restock": "cards", "wind": w, "from": from, "leg": leg}

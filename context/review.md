@@ -53,3 +53,8 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 ## Item 9: wind rose
 - **What:** the wind indicator (top right in play and replay) is now a compass rose: parchment disc, double ring with 32 ticks, an 8-point star, a red three-petal north marker, and a bold blue wind arrow (white outline) blowing from the wind's source. Drawn in code (`BoardView.draw_wind`), crisp at any zoom. The chart's own rose is unchanged.
 - **Judge:** the look and size (about 60 px across).
+
+## Item 10: campsite and Sailors' Luck icons
+- **What:** campsites are a two-tone A-frame tent (lit and shaded faces, dark door, red pennant, soft shadow; grey without the pennant when closed to the boat to move). Sailors' Luck anchors are a navy medallion with a gold rim and a white anchor (they were a red "?" disc). Code-drawn: `BoardView.draw_tent`, `BoardView.draw_luck`, reusable by the chart and the HUD.
+- **Judge:** the look. Note a tent's pennant can hide behind land (the overlay draws under the land layer).
+- **Also:** the night bots now play Full moon (they held it forever before): at the first night turn at sea, and that turn is planned at full speed.
