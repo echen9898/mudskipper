@@ -445,6 +445,52 @@ def detail(m: np.ndarray, t: np.ndarray, pal) -> np.ndarray:
 	return t
 
 
+TUFTS = 0.012	# share of grass pixels that get a tuft
+SPECKLE = 0.035	# share of rock and sand pixels a shade lighter or darker
+
+
+def texture(m: np.ndarray, t: np.ndarray, pal, seed: int = 47) -> np.ndarray:
+	'''Small pixel texture on top of detail() (context section 39, I), lit
+	like the meshes (from the front left and above), in each ramp's own
+	shades.
+
+	- Grass (meadow, forest floor): tufts, a lit blade over its shadow.
+	- Granite and slab: speckle, and short horizontal joints (a dark crack
+	  with a lit lip above it) across the vertical streaks.
+	- Sand: a faint speckle of grains.
+
+	Returns:
+		The tones.
+	'''
+	H, W = m.shape
+	t = t.copy()
+	rng = np.random.default_rng(seed)
+	r = rng.random((H, W))
+	sx, sy = np.meshgrid(np.arange(W), np.arange(H))
+	on = (m >= 0) & (t > 0)
+	below, right = _shift(m, -1, 0, -1), _shift(m, 0, -1, -1)
+	soft = on & np.isin(m, [pal.ramp_index("meadow"), pal.ramp_index("forest")])
+	# a tuft is a small lit "v" (its foot and two blades above either side)
+	# over a shadow pixel
+	tuft = soft & (r < TUFTS) & (below == m) & (right == m) & (_shift(m, 0, 1, -1) == m) & (_shift(t, -1, 0, 0) > 0)
+	blades = tuft | ((_shift(tuft, -1, 1, False) | _shift(tuft, -1, -1, False)) & soft)
+	t[blades] = np.minimum(t[blades] + 1, 3)
+	shadow = _shift(tuft, 1, 0, False) & soft
+	t[shadow] = np.maximum(t[shadow] - 1, 1)
+	rock = on & np.isin(m, [pal.ramp_index("granite"), pal.ramp_index("slab")])
+	sand = on & np.isin(m, [pal.ramp_index("beach"), pal.ramp_index("wetsand")])
+	grain = (rock & (r > 1 - SPECKLE)) | (sand & (r > 1 - SPECKLE / 2))
+	t[grain] = np.where(r[grain] > 1 - SPECKLE / 4, np.minimum(t[grain] + 1, 3), np.maximum(t[grain] - 1, 1))
+	# joints: rows a few px apart (jittered per column band), in short dashes
+	band = (value_noise(sx * 1.0, sy * 0.0, 9, 53) * 7).astype(int)
+	dash = value_noise(sx * 1.0, sy * 1.0, 4, 59) > 0.62
+	crack = rock & ((sy + band) % 7 == 0) & dash & (below == m)
+	t[crack] = 1
+	lip = _shift(crack, -1, 0, False) & rock & ~crack	# the pixel above a crack
+	t[lip] = np.minimum(t[lip] + 1, 3)
+	return t
+
+
 CREASE_TOP, CREASE_FACE = 0.8, 0.55	# normal z of a level top and of a steep face
 RIDGE_M = 1.0	# depth jump within one material that draws an outline
 

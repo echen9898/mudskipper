@@ -386,7 +386,7 @@ def bake(name: str) -> Path:
 	coves = board.get("coves", [])
 	rocks = beach_rocks(f, hgt, coves, force, x0, y1, seed)
 	m, t, dep, nrm = mesh_buffers(lab.land_mesh(f, hgt, parts, force, rocks), cam, pal, size, (0, size[1]))
-	t = lab.edges(m, lab.detail(m, t, pal), dep, nrm)
+	t = lab.edges(m, lab.texture(m, lab.detail(m, t, pal), pal), dep, nrm)
 	land = np.array(colour(m, t, pal.lut))	# (height, width, 4)
 	rgb, alpha = land[..., :3].copy(), land[..., 3].copy()
 	dep = np.where(alpha > 0, dep, -1e9)

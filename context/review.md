@@ -236,3 +236,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/map_test.tscn -- --view=close --at=30,24 --zoom=2`.
 - **Calls made alone:** the outline shades (darker and a little cooler than each ramp's base, softer than the trees' near-black); no line at the waterline; thresholds `CREASE_TOP` 0.8, `CREASE_FACE` 0.55, `RIDGE_M` 1.0 in lab.py.
 - **Judge:** the strength (the shades in the palette's first column), and whether the cliff-top line wants to be thicker.
+
+## Second run (section 39), I3: texture on rocks, cliffs, sand and grass
+- **What:** new `lab.texture()` (bake, between `detail()` and `edges()`), in each ramp's own shades and lit like the meshes (front left, above): **grass** (meadow and forest floor) gets small tufts, a lit "v" over a shadow pixel (`TUFTS` 1.2% of grass pixels); **granite and slab** (cliffs, shore rocks, boulders) get a speckle (`SPECKLE` 3.5%) and short horizontal joints, a dark crack with a lit lip above, every 7 px jittered per column band, across the existing vertical streaks; **sand** a faint grain speckle. Both maps rebaked.
+- **See it:** `godot --path . res://presentation/map_test.tscn -- --view=close --at=30,24 --zoom=2` (the big cliff on the west end of the middle island shows the joints and speckle; the meadow on the east end the tufts).
+- **Calls made alone:** screen-space texture (a fixed seed per pixel) rather than texture in 3D: the art is baked for one view, so it can't swim; joints run level on the screen, which reads right on the front-facing cliffs that dominate the view.
+- **Judge:** the speckle on big flat cliff faces may read a little dotty (lower `SPECKLE`, or cluster it); tuft density; whether the joints want to be longer or more regular (blockier granite).
