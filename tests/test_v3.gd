@@ -65,7 +65,7 @@ func test_camp_restocks_cards_or_a_spinnaker() -> void:
 
 
 func test_start_square_grid_and_marks() -> void:
-	var s: RefCounted = Setup.named("v3")
+	var s: RefCounted = Setup.named("standard", {"map": "standard_1", "voyage": "out_and_back_v3", "rules": "v3"})
 	check(s.error == "", s.error)
 	var b: RefCounted = s.board()
 	var sq: Vector2i = b.legs[0][0]

@@ -9,7 +9,7 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 
 ## Item 1: deck v3 and card worth (section 35, step 1)
 - **What:** the new deck in `configs/rules/v3.json`; new cards Up with the loons (extra turn), Full moon (held, for the night rule), Borrowed spinnaker (`spare_spinnaker`), Damp sleeping bag = next camp restocks nothing. Measuring tool `tools/card_worth.gd`. Worth table in context section 35 ("Built (night run, item 1)").
-- **See it:** `godot --headless --path . -s tools/card_worth.gd -- --setup=v3 --games=400` (about 5 minutes).
+- **See it:** `godot --headless --path . -s tools/card_worth.gd -- --rules=v3 --games=400` (about 5 minutes).
 - **Calls made alone:**
   - **Ripped sail** now lasts 4 moves (it cost 5.9 rounds until the next camp, the single biggest swing in the deck).
   - **Out the oars** rows up to 2 blocks *before* your move and keeps a flying spinnaker (as a replacement for the move it was worth nothing; now +1.4).
@@ -18,20 +18,20 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **Found on the way:** with the deck off, played cards went back into the discard pile and were drawn again at anchors; now an empty deck means no draws.
 
 ## Item 2: the night rule (rules v4; section 35, step 2)
-- **What:** `--setup=v4` = v3 plus day 6 / night 6 rounds, reefed night moves (1 block, then a rest turn), camping only at night or in the last 2 day rounds (dusk, waiting for dark), 1 point per night round at camp up to 3, traded at leaving or dawn (1 = wind card, 2 = spinnaker), at most 5 wind cards, first player rotating each day. Details in context section 35, "Built (night run, item 2)".
+- **What:** `--setup=standard` = v3 plus day 6 / night 6 rounds, reefed night moves (1 block, then a rest turn), camping only at night or in the last 2 day rounds (dusk, waiting for dark), 1 point per night round at camp up to 3, traded at leaving or dawn (1 = wind card, 2 = spinnaker), at most 5 wind cards, first player rotating each day. Details in context section 35, "Built (night run, item 2)".
 - **Calls made alone:** dusk camping (the last 2 day rounds): without it a boat can only camp by landing on a site during the night itself, since boats can't stop in daylight; points come only from night rounds, so camping early costs ground. Nights at sea are counted as nights in which a boat never camped.
 - **Judge:** later, in play (needs items 3 and 14).
 
 ## Item 3: the night solver (section 35, step 3)
 - **What:** bots that play the night rule exactly (expected turns over the day/night cycle, camp points, stay/leave, the daybreak trade). GDScript reference plus a C++ kernel that matches it bit for bit. Standard_1 solves in about 9 s.
-- **See it:** `godot --headless --path . -s tools/rollout.gd -- --setup=v4 --games=100`.
+- **See it:** `godot --headless --path . -s tools/rollout.gd -- --setup=standard --games=100`.
 - **Found:** boats camp about once a race and spend about 2 of 3 nights at sea: camping still doesn't pay enough, or sites are too far off the route. Items 4 and 5 look at that.
 - **Judge:** nothing yet to see in play.
 
 ## Item 4: campsite coverage (section 35, step 4)
 - **What:** a check that campsites are within about 2 daytime turns (5 blocks of water) of the course, with a choice of 2, and a placer that adds shore sites until 95% of the course corridor passes (or no site helps). On standard_1 the old 24 sites covered only 16% of the course; the placer adds 12 (36 in all) for 90%.
 - **Effect:** under v4, camps per boat 1.1 → 1.9 and nights at sea 1.9 → 0.7; nearly every boat camps.
-- **See it:** `godot --path . res://presentation/replay.tscn -- --setup=v4 --game=1` (the extra tents along the course; the replay is still v3-styled: no night look yet).
+- **See it:** `godot --path . res://presentation/replay.tscn -- --setup=standard --game=1` (the extra tents along the course; the replay is still v3-styled: no night look yet).
 - **Calls made alone:** reach measured in blocks of water, not turns (wind-free, so a map passes or fails whatever the wind); the test asks 85%, not 95%, because open water on standard_1 can't be reached from any shore (coves, section 30, should fix that).
 - **Judge:** whether 36 tents on standard_1 look crowded.
 
@@ -46,7 +46,7 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 
 ## Item 8: cards HUD
 - **What:** `presentation/cards_hud.gd`: a pixel-framed panel per boat along the bottom (seat colour bar, wind cards as little blue cards, spinnakers as yellow sails, held Sailors' Luck cards as labelled mini cards, leg, and a status word: camped with points, resting, lobster pot, ripped sail, spinnaker up, finished). The boat to move has its panel raised and lighter. In hot seat (2+ people) a person's held cards show face down (?) to the others. The per-player text lines at the top are gone; the round line now says the time of day under the night rule ("day, 3 to dark (dusk: camp now)" / "NIGHT, 5 to dawn").
-- **See it:** `godot --path . res://presentation/play.tscn -- --setup=v4 --players=4 --humans=1`.
+- **See it:** `godot --path . res://presentation/play.tscn -- --setup=standard --players=4 --humans=1`.
 - **Calls made alone:** layout, colours, short card labels (TOW, FOG, OAR, +1, MOON, NE); Godot's fallback font (a pixel font is a later polish item).
 - **Judge:** the look; whether hidden hands in hot seat is the rule you want.
 
@@ -61,18 +61,18 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 
 ## Item 11: dusk and night light
 - **What:** `presentation/daylight.gd` gives a tint per round under the night rule: white by day, warming over the last 2 day rounds (dusk), deep blue at night, a pale dawn on the first day round; a `CanvasModulate` applies it to the board (not the HUD) in play (eased in) and replay. The round line counts rounds to dark and to dawn (item 8).
-- **See it:** `godot --path . res://presentation/replay.tscn -- --setup=v4 --game=3 --turn=40 --pause` (night); `--turn=28` for dusk.
+- **See it:** `godot --path . res://presentation/replay.tscn -- --setup=standard --game=3 --turn=40 --pause` (night); `--turn=28` for dusk.
 - **Judge:** the colours (night may be too dark to read the board; the constants are at the top of daylight.gd). The letterbox outside the map isn't tinted.
 
 ## Item 14: camp flow in play (night rule)
 - **What:** at dusk or night, aim at a campsite and press C to camp (C again picks the trade: points for wind cards or a spinnaker). At camp at night the HUD says "CAMPED, n of 3 points"; **Enter** stays the round, **T** switches the trade, and **a click** on a heading breaks camp (trading now) and sails on reefed. Camping isn't offered before dusk. Bots don't pause in rounds where every racing boat is camped.
-- **See it:** `godot --path . res://presentation/play.tscn -- --setup=v4 --players=4 --humans=1` and sail to dusk (round 7 under 8/8).
+- **See it:** `godot --path . res://presentation/play.tscn -- --setup=standard --players=4 --humans=1` and sail to dusk (round 7 under 8/8).
 - **Calls made alone:** the T key for the trade (C already cycles camp on/off); a person still presses Enter for each night round they stay (so they can leave any round); bots skip quickly.
 - **Judge:** whether pressing Enter through a long night is tedious (an "auto-stay until points are full" toggle is easy to add).
 
 ## Item 13: lights at night
 - **What:** `presentation/night_lights.gd`: PointLight2D glows (they shine through the night tint) that fade in with dusk: a warm lantern at each sailing boat's masthead, a flickering campfire ashore at a beach camp, a small white anchor light at a camp off rock; none for moored or finished boats. In play and replay (`NightLights.lamp_for` picks the light for both).
-- **See it:** `godot --path . res://presentation/replay.tscn -- --setup=v4 --game=3 --turn=40 --pause --zoom=close`. Play has a new frame-check option `--round=N` (start at round N; use 9 for night under 8/8).
+- **See it:** `godot --path . res://presentation/replay.tscn -- --setup=standard --game=3 --turn=40 --pause --zoom=close`. Play has a new frame-check option `--round=N` (start at round N; use 9 for night under 8/8).
 - **Judge:** 2D lights multiply the colour under them, so on blue water and sails the glow reads whiter than a true warm orange; if you want orange flames, the next step is drawn flame sprites over the light.
 
 ## Items 15 and 16: home page and setup screen

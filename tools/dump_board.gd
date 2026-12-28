@@ -1,7 +1,7 @@
 extends SceneTree
 ## Writes a generated board to JSON, for offline art experiments.
 ##
-## Usage: godot --headless --path . -s tools/dump_board.gd -- --map=standard_1
+## Usage: godot --headless --path . -s tools/dump_board.gd -- --map=circuit_1
 ##	--out=PATH  (--map names a file in configs/maps/)
 
 const MapConfig := preload("res://core/map_config.gd")
@@ -12,7 +12,7 @@ const ConfigFile_ := preload("res://core/config_file.gd")
 func _initialize() -> void:
 	var cfg := MapConfig.new()
 	var out := "user://board.json"
-	var map_name := "standard_1"
+	var map_name := "circuit_1"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--map="):
 			map_name = arg.trim_prefix("--map=")

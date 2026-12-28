@@ -22,7 +22,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
-	var setup: RefCounted = Setup.named("v4")
+	var setup: RefCounted = Setup.named("standard")
 	if setup.error == "" and _pack.load_pack().is_empty():
 		var board: RefCounted = setup.board()
 		add_child(_view)

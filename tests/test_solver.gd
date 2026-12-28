@@ -8,7 +8,7 @@ const Voyage := preload("res://core/voyage.gd")
 
 
 func test_values_match_fixed_wind_turns_without_cards_or_shifts() -> void:
-	var s: RefCounted = Setup.named("v3")
+	var s: RefCounted = Setup.named("standard", {"map": "standard_1", "voyage": "out_and_back_v3", "rules": "v3"})
 	s.rules.wind_cards = 0
 	s.rules.spinnakers = 0
 	s.rules.max_spinnakers = 0
@@ -23,7 +23,7 @@ func test_values_match_fixed_wind_turns_without_cards_or_shifts() -> void:
 
 
 func test_cards_and_spinnakers_never_hurt_and_bots_finish() -> void:
-	var s: RefCounted = Setup.named("v3")
+	var s: RefCounted = Setup.named("standard", {"map": "standard_1", "voyage": "out_and_back_v3", "rules": "v3"})
 	var b: RefCounted = s.board()
 	var bot := Solver.new(b, s.rules, 1)
 	var worse := 0
@@ -47,7 +47,7 @@ func test_native_kernel_matches_gdscript() -> void:
 	if not ClassDB.class_exists("SolverCore"):
 		print("  (SolverCore not built: native/build.sh; skipped)")
 		return
-	var s: RefCounted = Setup.named("v3")
+	var s: RefCounted = Setup.named("standard", {"map": "standard_1", "voyage": "out_and_back_v3", "rules": "v3"})
 	var b: RefCounted = s.board()
 	var native := Solver.new(b, s.rules, 1)
 	Solver.use_native = false

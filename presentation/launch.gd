@@ -6,7 +6,7 @@ extends RefCounted
 
 const SETUP_FILE := "user://setup.json"
 const SAVE_FILE := "user://save.json"
-const DEFAULT := {"setup": "v4", "players": 4, "humans": 1, "map": "", "game": -1}
+const DEFAULT := {"setup": "standard", "players": 4, "humans": 1, "map": "", "game": -1}
 
 ## Arguments play.gd reads instead of the command line when set (cleared once
 ## read).
@@ -22,6 +22,8 @@ static func load_setup() -> Dictionary:
 			for k: String in out:
 				if d.has(k):
 					out[k] = d[k]
+	if not FileAccess.file_exists("res://configs/setups/%s.json" % out.setup):
+		out.setup = DEFAULT.setup  # a setup deleted since it was saved (section 37)
 	return out
 
 

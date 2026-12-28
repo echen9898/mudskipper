@@ -48,7 +48,7 @@ func test_two_rays_round_a_turning_mark() -> void:
 
 
 func test_circuit_gates_point_away_from_the_neighbours() -> void:
-	var b: RefCounted = Setup.named("circuit_v3").board()
+	var b: RefCounted = Setup.named("standard", {"voyage": "circuit_1", "rules": "v3"}).board()
 	var sq := Vector2(b.legs[0][0])
 	var m: Array[Vector2] = [sq, Vector2(b.marks[0]), Vector2(b.marks[1]), Vector2(b.marks[2]), sq]
 	for k in 3:
@@ -59,7 +59,7 @@ func test_circuit_gates_point_away_from_the_neighbours() -> void:
 
 
 func test_rounding_is_never_undone() -> void:
-	var g := Game.new(_gated(), Setup.named("v3").rules, 1)
+	var g := Game.new(_gated(), Setup.named("standard", {"map": "standard_1", "voyage": "out_and_back_v3", "rules": "v3"}).rules, 1)
 	g.wind = 0  # from the north: east and west are reaches
 	g.players[0].pos = Vector2i(6, 1)
 	var t := Game.Turn.new()
@@ -74,7 +74,7 @@ func test_rounding_is_never_undone() -> void:
 
 
 func test_circuit_start_line_faces_the_route() -> void:
-	var b: RefCounted = Setup.named("circuit_v3").board()
+	var b: RefCounted = Setup.named("standard", {"voyage": "circuit_1", "rules": "v3"}).board()
 	var sq: Vector2i = b.legs[0][0]
 	check(b.legs.size() == 8 and b.legs[7] == b.legs[0] and b.shown_leg(8) == 5, "start square, A, B, C (two gates each), home: %d legs" % b.legs.size())
 	check(b.marks.has(sq + Vector2i(0, 1)) and b.marks.has(sq + Vector2i(0, -1)), "a vertical line: ends north and south of the square")
@@ -98,7 +98,7 @@ func test_circuit_start_line_faces_the_route() -> void:
 
 
 func test_route_line_rounds_marks_and_stays_off_land() -> void:
-	var b: RefCounted = Setup.named("circuit_v3").board()
+	var b: RefCounted = Setup.named("standard", {"voyage": "circuit_1", "rules": "v3"}).board()
 	var line := Route.line(b)
 	check(line.size() > 10 and line[0] == Vector2(b.legs[0][0]) and line[-1] == Vector2(b.legs[0][0]), "the route leaves and returns to the start square")
 	var leg := 1
@@ -111,7 +111,7 @@ func test_route_line_rounds_marks_and_stays_off_land() -> void:
 
 
 func test_solver_matches_fixed_wind_turns_on_gates() -> void:
-	var s: RefCounted = Setup.named("circuit_v3")
+	var s: RefCounted = Setup.named("standard", {"voyage": "circuit_1", "rules": "v3"})
 	s.rules.wind_cards = 0
 	s.rules.spinnakers = 0
 	s.rules.max_spinnakers = 0

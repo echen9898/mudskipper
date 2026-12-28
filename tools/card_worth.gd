@@ -9,7 +9,7 @@ extends SceneTree
 ## taking turns. Unfinished boats count as finishing at the round cap.
 ##
 ## Usage: godot --headless --path . -s tools/card_worth.gd -- [--games=200]
-##	[--players=4] [--round=3] [--setup=v3 and the usual swaps]
+##	[--players=4] [--round=3] [--setup=standard and the usual swaps]
 ##	[--cards=a,b (default: every card in the setup's deck)]
 
 const Setup := preload("res://core/setup.gd")

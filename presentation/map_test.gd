@@ -5,7 +5,7 @@ extends Node2D
 ## Controls: drag to pan the close view, wheel, pinch or two-finger scroll to
 ## zoom it (as in play), Tab switches views, a click on the chart jumps the
 ## close view there. Command line, after `--`:
-##	--view=close|chart  --map=NAME (configs/maps/, default standard_1)
+##	--view=close|chart  --map=NAME (configs/maps/, default circuit_1)
 ##	--at=X,Y (block the close view centres on)  --zoom=Z (start zoom)
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
@@ -29,7 +29,7 @@ const TICK := Color(1, 1, 1, 0.22)  # block-corner marks on the water
 
 var _pack := PackLoader.new()
 var _board: RefCounted
-var _map_name := "standard_1"
+var _map_name := "circuit_1"
 var _baked: Node2D  # the baked preset map, if this seed has one; else slab tiles
 var _turns: Array[int] = []
 var _depth := PackedByteArray()  # per art cell, capped distance to land
