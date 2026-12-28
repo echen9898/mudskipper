@@ -831,3 +831,44 @@ func _load(s: Array) -> void:
 	finished = s[6]
 	card_counts = s[7]
 	_extra = s[8]
+
+
+## Everything needed to carry the game on later (context section 36, item 17:
+## the pause menu's Save), as plain values; write it with var_to_str. The
+## board and the rules are not in it: rebuild them from the same setup.
+func save_state() -> Dictionary:
+	var ps: Array = []
+	for p in players:
+		var d := {}
+		for prop in p.get_property_list():
+			if prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				d[prop.name] = p.get(prop.name)
+		ps.append(d)
+	return {"players": ps, "wind": wind, "current": current, "first": first, "round_no": round_no, "finished": finished, "deck": deck, "discard": discard, "card_counts": card_counts, "track": track, "next_shift": next_shift, "bag": _bag, "rng": _rng.state, "events": events}
+
+
+## Restores a save_state() into this game (made from the same setup).
+func load_state(d: Dictionary) -> void:
+	for i in mini(players.size(), d.players.size()):
+		for k: String in d.players[i]:
+			var v: Variant = d.players[i][k]
+			var cur: Variant = players[i].get(k)
+			if cur is Array:
+				cur.assign(v)
+			elif cur is Dictionary:
+				players[i].set(k, v.duplicate(true))
+			else:
+				players[i].set(k, v)
+	wind = d.wind
+	current = d.current
+	first = d.first
+	round_no = d.round_no
+	finished = d.finished
+	deck.assign(d.deck)
+	discard.assign(d.discard)
+	card_counts = d.card_counts
+	track = d.track
+	next_shift = d.next_shift
+	_bag.assign(d.bag)
+	_rng.state = d.rng
+	events.assign(d.events)

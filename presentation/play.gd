@@ -24,6 +24,7 @@ const BoardView := preload("res://presentation/board_view.gd")
 const CardsHud := preload("res://presentation/cards_hud.gd")
 const Daylight := preload("res://presentation/daylight.gd")
 const Launch := preload("res://presentation/launch.gd")
+const PixelButton := preload("res://presentation/ui/pixel_button.gd")
 const NightLights := preload("res://presentation/night_lights.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
 const Setup := preload("res://core/setup.gd")
@@ -56,6 +57,8 @@ var _chart := ChartView.new()
 var _hud := Label.new()
 var _lamps := NightLights.new()  # lanterns, campfires, anchor lights
 var _light := CanvasModulate.new()  # dusk and night over the board (Daylight)
+var _pause := Control.new()  # Esc: Resume, Save, Main menu (item 17)
+var _args := PackedStringArray()  # the setup arguments this game was made from, for Save
 var _cards := CardsHud.new()  # the players' hands, bottom of the screen
 var _log := _hidden_label()  # the event log: hidden unless --debug (context section 36)
 var _wind := Node2D.new()
@@ -89,6 +92,11 @@ func _ready() -> void:
 	if not Launch.args.is_empty():  # started from the menus
 		args = Launch.args
 		Launch.args = PackedStringArray()
+	var saved := {}
+	if args.has("--load") and Launch.has_save():  # Continue: the saved game's setup, then its state
+		saved = str_to_var(FileAccess.get_file_as_string(Launch.SAVE_FILE))
+		args = saved.args
+	_args = args
 	var players := 4
 	var game_no := randi() % 100000
 	var start_round := 1
@@ -120,6 +128,8 @@ func _ready() -> void:
 	setup.rules.seed_value = game_no
 	_game = Game.new(_board, setup.rules, players)
 	_game.round_no = start_round  # --round: frame checks at dusk or night
+	if not saved.is_empty():
+		_game.load_state(saved.state)
 	# bot 1 (the solver) when the rules fit it, as tools/rollout.gd picks.
 	# Built off the main thread: the solver takes about 80 s on circuit_1, and
 	# the board should draw meanwhile (it only reads the board)
@@ -192,6 +202,8 @@ func _process(delta: float) -> void:
 ## Plays whatever needs no person: forced passes and bot turns (after a short
 ## pause). A person's turn waits for a click.
 func _advance(delta: float) -> void:
+	if _pause.visible:
+		return  # paused: nobody moves
 	var i: int = _game.current
 	# a person waits to choose unless no wind their cards can reach opens a
 	# heading (original rules: spend cards, then move if you can, else pass)
@@ -229,6 +241,11 @@ func _play(t: RefCounted) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _game == null or _from.is_empty():
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_pause.visible = not _pause.visible
+		return
+	if _pause.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
 		_chart.visible = not _chart.visible
@@ -563,6 +580,47 @@ static func _daylight(g: RefCounted) -> String:
 	return "   day, %d to dark%s" % [dark, " (dusk: camp now)" if dark <= g.cfg.dusk else ""]
 
 
+## The pause menu (Esc): a dim screen with Resume, Save and Main menu.
+func _build_pause(layer: CanvasLayer) -> void:
+	_pause.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause.visible = false
+	var dim := ColorRect.new()
+	dim.color = Color(0.05, 0.07, 0.12, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pause.add_child(dim)
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_CENTER)
+	col.offset_left = -110
+	col.offset_right = 110
+	col.offset_top = -110
+	col.offset_bottom = 110
+	col.add_theme_constant_override("separation", 18)
+	_pause.add_child(col)
+	var note := Label.new()
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.text = "PAUSED"
+	note.add_theme_font_size_override("font_size", 26)
+	col.add_child(note)
+	for b: Array in [["Resume", Color("8fcf5a"), func() -> void: _pause.visible = false], ["Save", Color("4fb8c9"), func() -> void: note.text = "SAVED" if _save_game() else "can't save yet"], ["Main menu", Color("e8634f"), func() -> void: get_tree().change_scene_to_file("res://presentation/home.tscn")]]:
+		var btn := PixelButton.new()
+		btn.text = b[0]
+		btn.face = b[1]
+		btn.custom_minimum_size = Vector2(220, 52)
+		btn.pressed.connect(b[2])
+		col.add_child(btn)
+	layer.add_child(_pause)
+
+
+## Writes the game to Launch.SAVE_FILE (setup arguments plus the state).
+## False if there is nothing to save yet.
+func _save_game() -> bool:
+	if _game == null or _t < 1.0:
+		return false
+	var f := FileAccess.open(Launch.SAVE_FILE, FileAccess.WRITE)
+	f.store_string(var_to_str({"args": _args, "state": _game.save_state()}))
+	return true
+
+
 static func _hidden_label() -> Label:
 	var l := Label.new()
 	l.visible = false
@@ -579,6 +637,7 @@ func _build_hud() -> void:
 		l.add_theme_constant_override("outline_size", 4)
 		l.add_theme_font_size_override("font_size", 11)
 	_hud.position = Vector2(6, 4)
+	_build_pause(layer)
 	_cards.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_cards)

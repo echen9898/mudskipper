@@ -165,3 +165,21 @@ func test_play_offers_camp_only_at_dusk_or_night() -> void:
 	g.round_no = 2
 	check(Play.human_turn(g, NE, 0, false, true)[0].camp, "camp at dusk")
 	check(g.play(Play.human_turn(g, NE, 0, false, true)[0]) == "", "and the engine takes it")
+
+
+## Save and load (pause menu): a game saved mid-race and loaded into a new
+## game from the same setup carries on identically.
+func test_save_and_load_carry_on_the_same() -> void:
+	var rows: Array[String] = ["S" + ".".repeat(39), "." + ".".repeat(39)]
+	var a := Game.new(TestGame.new()._board(rows), _cfg(), 1)
+	a.wind = N
+	for k in 4:
+		a.play(_turn(E) if not a.must_pass() else Game.Turn.new())
+	var saved := var_to_str(a.save_state())
+	var b := Game.new(TestGame.new()._board(rows), _cfg(), 1)
+	b.load_state(str_to_var(saved))
+	for k in 4:
+		var t: RefCounted = _turn(E) if not a.must_pass() else Game.Turn.new()
+		a.play(t)
+		b.play(t)
+	check(a.players[0].pos == b.players[0].pos and a.round_no == b.round_no and a.wind == b.wind, "loaded game plays on the same: %s/%s r%d/%d" % [a.players[0].pos, b.players[0].pos, a.round_no, b.round_no])

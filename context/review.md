@@ -80,3 +80,8 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path .`
 - **Calls made alone:** the six balloon colours; a plain blue backdrop on the setup screen; the setup is chosen as a whole (map + rules together) rather than map and rules separately, since settings belong to a map (section 26); day/night lengths are not on the screen yet (they live in the rules file).
 - **Judge:** the title letters and buttons; what else belongs on the setup screen.
+
+## Item 17: pause menu with Save
+- **What:** Esc in play opens a dimmed pause menu (Resume, Save, Main menu); nobody moves while it's open. Save writes the setup arguments and the full game state (`Game.save_state()`, written with var_to_str) to `user://save.json`; the home page then shows **Continue**, which rebuilds the same setup and loads the state (`Game.load_state()`). Test: a game saved mid-race plays on identically after loading.
+- **Calls made alone:** the Continue button on the home page (a save needs somewhere to load); one save slot; Save is refused mid-glide ("can't save yet").
+- **Judge:** the flow; whether you want several save slots or a save on quit.
