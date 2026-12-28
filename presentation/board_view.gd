@@ -174,6 +174,15 @@ func _add_tents() -> void:
 		n.draw.connect(func() -> void: draw_tent(n, Vector2.ZERO, closed_sites.has(k)))
 		add_child(n)
 		_tents.append(n)
+		# the same tent seen through the land in front of it (section 39, H):
+		# a site behind a headland or trees still shows where it is
+		var ghost := Node2D.new()
+		ghost.position = n.position
+		ghost.z_index = n.z_index
+		ghost.material = _baked.occluder(n.position, b.y, true)
+		ghost.draw.connect(func() -> void: draw_tent_ghost(ghost, Vector2.ZERO, closed_sites.has(k)))
+		add_child(ghost)
+		_tents.append(ghost)
 
 
 ## One node per mark buoy, added before the boats so a boat in the same row
@@ -615,6 +624,25 @@ static func draw_tent(ci: CanvasItem, c: Vector2, closed: bool) -> void:
 	ci.draw_line(top, top + Vector2(0, -4), ink, 1.0)
 	if not closed:
 		ci.draw_colored_polygon(PackedVector2Array([top + Vector2(0, -4), top + Vector2(4, -3), top + Vector2(0, -2)]), ANCHOR)
+
+
+## A campsite tent seen through land (section 39, H): drawn only where land
+## hides the tent itself, a light outline round a faint fill of the tent's
+## colour, a dark edge, with the pole and pennant, so it reads as "a site back there"
+## without looking like part of the land.
+static func draw_tent_ghost(ci: CanvasItem, c: Vector2, closed: bool) -> void:
+	var lit := Color(0.62, 0.62, 0.62) if closed else CAMP
+	var rim := Color(1.0, 0.97, 0.86, 0.95)
+	var top := c + Vector2(0, -7)
+	var l := c + Vector2(-8, 5)
+	var r := c + Vector2(8, 5)
+	ci.draw_colored_polygon(PackedVector2Array([top, r, l]), Color(lit, 0.5))
+	ci.draw_polyline(PackedVector2Array([l, top, r, l]), Color(0.11, 0.1, 0.15, 0.45), 3.0)  # a dark edge, so the rim shows on pale grass too
+	ci.draw_polyline(PackedVector2Array([l, top, r, l]), rim, 1.5)
+	ci.draw_line(c + Vector2(0, -2), c + Vector2(0, 5), rim, 1.0)
+	ci.draw_line(top, top + Vector2(0, -4), rim, 1.0)
+	if not closed:
+		ci.draw_colored_polygon(PackedVector2Array([top + Vector2(0, -4), top + Vector2(4, -3), top + Vector2(0, -2)]), Color(ANCHOR, 0.8))
 
 
 ## A Sailors' Luck marker centred at c: a navy medallion with a gold rim and

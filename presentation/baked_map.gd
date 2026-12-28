@@ -104,10 +104,12 @@ func cove_rocks(b: Vector2i) -> Sprite2D:
 ## Args:
 ##	at: The sprite's position in world pixels.
 ##	board_y: Its board row, block centres at whole numbers.
-func occluder(at: Vector2, board_y: float) -> ShaderMaterial:
+##	behind: The opposite: show only the parts land stands in front of.
+func occluder(at: Vector2, board_y: float, behind := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = OCCLUDE_SHADER
 	m.set_shader_parameter("depth_tex", _depth)
+	m.set_shader_parameter("behind", behind)
 	move_occluder(m, at, board_y)
 	return m
 

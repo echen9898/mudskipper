@@ -6,6 +6,9 @@ shader_type canvas_item;
 uniform sampler2D depth_tex : filter_nearest;
 uniform vec2 at;  // the node's origin in map pixels
 uniform float row;  // the boat's board row (block b spans b..b+1) plus the margin
+// the opposite: show only the parts land hides (a campsite seen through the
+// land in front of it, section 39 H)
+uniform bool behind = false;
 varying vec2 local;
 
 void vertex() {
@@ -18,7 +21,7 @@ void fragment() {
 	vec4 d = texelFetch(depth_tex, p, 0);
 	float land_row = (round(d.r * 255.0) * 256.0 + round(d.g * 255.0)) / 1000.0;
 	// 0.11 rows = the 0.3 m slack the lab allows
-	if (land_row > row + 0.11) {
+	if ((land_row > row + 0.11) != behind) {
 		COLOR.a = 0.0;
 	}
 }
