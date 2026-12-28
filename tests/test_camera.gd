@@ -31,3 +31,17 @@ func test_view_stays_inside_the_border() -> void:
 	check(SeaFrame.clamp_centre(Vector2(500, 250), Vector2(400, 200), area) == Vector2(500, 250), "inside is left alone")
 	check(SeaFrame.clamp_centre(Vector2(0, 0), Vector2(2000, 200), area).x == 500, "centred where the view is wider")
 	check(is_equal_approx(SeaFrame.min_zoom(Vector2(1100, 300), area), 1.0), "least zoom fills the tighter axis")
+
+
+func test_view_reaches_past_the_map_for_the_hud() -> void:
+	var board := Vector2(1000, 500)
+	var plain := SeaFrame.bounds(board)
+	var near := SeaFrame.view_area(board, 2.0, 80.0, 100.0)
+	check(near.position.y == plain.position.y - 40.0 and near.end.y == plain.end.y + 50.0, "HUD room in world px at zoom 2: %s" % near)
+	check(near.position.x == plain.position.x and near.end.x == plain.end.x, "no extra room at the sides")
+	var far := SeaFrame.view_area(board, 0.5, 80.0, 100.0)
+	check(far.end.y == plain.end.y + 200.0, "more world px zoomed out, the same screen px: %s" % far)
+	# the bottom of the board, with the view at the lowest it may go, sits above the HUD
+	var view_h := 800.0 / 2.0
+	var centre := SeaFrame.clamp_centre(Vector2(500, 99999), Vector2(1280, 800) / 2.0, near)
+	check((centre.y + view_h / 2.0 - board.y) * 2.0 >= 100.0, "the board's bottom edge clears a 100 px HUD")

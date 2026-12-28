@@ -128,3 +128,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path .` then Start game, Esc, Save, pick a slot; Main menu; Load.
 - **Calls made alone:** the screenshot is the frame just before the pause menu opened (so the menu isn't in it; it does include the HUD); a filled slot is overwritten without asking; your old single save (`user://save.json`) moved into slot 1 (its file time as the write time, no screenshot); Esc in the slot list goes back to the pause menu.
 - **Judge:** the list's look; whether overwriting should ask first; whether the picture should leave the HUD out.
+
+## Second run (section 39), B5: camera past the map edges for the HUD
+- **What:** the camera may now go past the bottom of the map by the height of the cards HUD and prompt line (104 screen px), and past the top by the round counters' height (80 screen px), worked out at the current zoom (`SeaFrame.view_area`, tested), so at the bottom edge the cards sit over the dark border instead of the map. Sides unchanged. The least zoom still comes from the plain border.
+- **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1` and drag the view to the bottom of the map.
+- **Calls made alone:** room at the top as well (the counters cover the top-left corner the same way); none at the sides.
+- **Judge:** whether the extra dark band feels like too much; the prompt line's second row (when the bots are planning) still touches the map's last row.

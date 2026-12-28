@@ -18,6 +18,15 @@ static func bounds(board_size_px: Vector2) -> Rect2:
 	return Rect2(Vector2.ZERO, board_size_px).grow(GAP + BAND)
 
 
+## Where the camera's view may go (context section 39, B5): bounds, plus
+## room past the top and bottom edges as wide as the screen-space HUD there
+## (hud_top, hud_bottom, in screen px; world px = screen px / zoom), so the
+## HUD can sit off the map rather than over it.
+static func view_area(board_size_px: Vector2, zoom: float, hud_top: float, hud_bottom: float) -> Rect2:
+	var area := bounds(board_size_px)
+	return area.grow_individual(0.0, hud_top / zoom, 0.0, hud_bottom / zoom)
+
+
 ## The smallest zoom at which bounds still cover a view of view_px pixels.
 static func min_zoom(view_px: Vector2, area: Rect2) -> float:
 	return maxf(view_px.x / area.size.x, view_px.y / area.size.y)

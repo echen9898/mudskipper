@@ -49,6 +49,8 @@ const PAN_TIME := 0.45  # seconds for a camera pan to a boat already on screen
 const HOP_TIME := Vector2(0.6, 1.2)  # seconds for a hop, shortest to longest
 const HOP_SPEED := 1500.0  # world px per second a hop's length adds to its time
 const ZOOMS := Vector2(0.5, 2.0)  # wheel zoom limits
+const HUD_TOP := 80.0  # screen px the round counters take at the top
+const HUD_BOTTOM := CardsHud.PANEL_H + 40.0  # screen px the cards (raised) and the prompt line take
 const POINTS: Array[String] = ["", "beat", "reach", "broad", "run"]  # points of sail, indexed like Rules.BLOCKS
 
 var _pack := PackLoader.new()
@@ -170,12 +172,7 @@ func _ready() -> void:
 	_lights_ashore.setup(_board, _board.width * 131 + _board.height)  # seeded by the map
 	_frame.board_px = Vector2(_board.width, _board.height) * BLOCK
 	add_child(_frame)
-	# the camera stays inside the border (section 28)
-	var area := SeaFrame.bounds(_frame.board_px)
-	_cam.limit_left = int(area.position.x)
-	_cam.limit_top = int(area.position.y)
-	_cam.limit_right = int(area.end.x)
-	_cam.limit_bottom = int(area.end.y)
+	_fit_limits()
 	var chart_layer := CanvasLayer.new()
 	chart_layer.layer = 1  # under the HUD, so cards and spinnakers show on both views
 	add_child(chart_layer)
@@ -219,6 +216,7 @@ func _process(delta: float) -> void:
 		_zoom_lo = maxf(ZOOMS.x, SeaFrame.min_zoom(get_viewport_rect().size, SeaFrame.bounds(_frame.board_px)))
 		_zoom.step(delta, SmoothZoom.screen_scale(self), _zoom_lo, ZOOMS.y)
 		_cam.zoom = Vector2.ONE * _zoom.value
+	_fit_limits()
 	if _hop_u < 1.0:
 		_hop_u = minf(_hop_u + delta / _hop.time, 1.0)
 		var f := hop_frame(_hop.from, _hop.to, _hop.z0, _zoom.goal, _hop.fit, _hop_u)
@@ -230,6 +228,21 @@ func _process(delta: float) -> void:
 	elif not _game.is_over():
 		_advance(delta)
 	_show()
+
+
+## Where the view may go at the camera's zoom: inside the border (section
+## 28), and far enough past the top and bottom that the HUD can clear the map.
+func _view_area() -> Rect2:
+	return SeaFrame.view_area(_frame.board_px, maxf(_cam.zoom.x, 0.01), HUD_TOP, HUD_BOTTOM)
+
+
+## Keeps the camera's limits on _view_area() as the zoom changes.
+func _fit_limits() -> void:
+	var area := _view_area()
+	_cam.limit_left = int(area.position.x)
+	_cam.limit_top = int(area.position.y)
+	_cam.limit_right = int(area.end.x)
+	_cam.limit_bottom = int(area.end.y)
 
 
 ## Plays whatever needs no person: forced passes and bot turns (after a short
@@ -320,7 +333,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		# from where the view is (the limits may hold it), and kept inside,
 		# so dragging back moves at once
 		var view := get_viewport_rect().size / _cam.zoom.x
-		_cam.position = SeaFrame.clamp_centre(_cam.get_screen_center_position() - event.relative / _cam.zoom.x, view, SeaFrame.bounds(_frame.board_px))
+		_cam.position = SeaFrame.clamp_centre(_cam.get_screen_center_position() - event.relative / _cam.zoom.x, view, _view_area())
 	elif event is InputEventKey and event.pressed and not event.echo and _my_turn():
 		var cards: int = mini(_game.players[_game.current].wind_cards, 7)
 		match event.keycode:
