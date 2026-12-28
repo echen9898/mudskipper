@@ -1425,3 +1425,23 @@ Still open from section 37: how to shorten the race (Claude recommends shortenin
 - **Sizes:** Sailors' Luck icons bigger; Sailors' Luck and buoys slightly bigger overall, so they stand out more.
 - **Grid toggle:** a key to show every grid tile.
 - **Top-left text:** drop the game setup lines; keep only the round number and how many rounds until day or night. Style it as pixel-art counters and a pixel font, and make it bigger.
+
+## 39. The second run (decided, Eric, session 24): section 38's notes, built unattended
+
+Eric: once the card-cap rollouts finish, build everything in section 38 without stopping, using **small screenshots** and **fresh starts**.
+
+**How to work (on top of section 36's rules: tests after every item, one commit per item, an entry in `context/review.md` per item, update "Where things stand"):**
+- **Fresh starts:** the main session hands each group below to its own subagent, which starts from this file instead of a long conversation. The main session only reads short reports.
+- **Small screenshots:** `--windowed --resolution 1280x800` before `--`, then `sips -Z 1000 <png>` before reading; crop with `sips -c` when only one corner matters. Never read a full 3456×2160 frame.
+- **Trimmed output:** pipe tests through `grep -E "FAIL|passed"` and rollouts through `tail`.
+
+**Order:**
+- **A. Balance:** pick the card caps from the 5/2, 7/3, 9/4 rollouts (camp on about a third of nights, seat spread); if no cap reaches the ratio, try `camp_max` 4 or the anchor bonus next. Write the table in section 37.
+- **B. HUD and menus:** top-left text cut to the round number and rounds until day/night, in pixel-art counters and a pixel font, bigger; the pause menu dims the cards HUD; menu buttons respond at once; five save slots (write time plus screenshot), Load on the home page, Continue loads the latest save; the camera can go a bit past the map edges so the cards HUD drops off the map; a grid toggle key.
+- **C. Icons and sizes:** spinnaker icon as a sail, stacked by count; wind card as a puff of wind; Sailors' Luck icons and buoys bigger; one wind rose for chart and map, a bit bigger.
+- **D. Occlusion:** buoys hide boats behind them; tent flags drawn over the beach in front.
+- **E. Bot start-up:** cut the 96 s night solver build on circuit_1 (profile first).
+- **F. Clouds:** flat bases, more circles, puffier and filled in.
+- **G. Lighthouses:** on grass, not cliffs, sited less cartoonishly; at night, a sweeping beam or a realistic glow or pulse.
+- **H. Campsite readability:** small rocks (or cliffs) on shores that look like campsites but aren't; make campsites behind land easier to spot.
+- **I. Proposals only, for Eric to decide (write in section 38, don't build):** the camera swinging to four facings with campsites visible from all of them; full 3D lighthouse models with more realistic renders; trees as full sprites (fixes broken outlines), land outlines and rock, cliff and grass textures.
