@@ -127,7 +127,7 @@ func _night_tables() -> void:
 	var n := 8 * _nb * 8
 	_end1.resize(n)
 	_end1.fill(-1)
-	_end1_leg.resize(n * _nl)
+	_end1_leg = _identity_legs(n)
 	var extra: Array[Dictionary] = []
 	extra.resize(_nb)
 	for k in _nb:
@@ -147,8 +147,10 @@ func _night_tables() -> void:
 				var e: int = path[-1].y * b.width + path[-1].x
 				_end1[j] = e
 				extra[e][k] = true
+				var touched := _touched(k, h, 1)
 				for leg0 in _nl:
-					_end1_leg[j * _nl + leg0] = b.leg_after(leg0, at, path)
+					if (touched >> leg0) & 1:
+						_end1_leg[j * _nl + leg0] = b.leg_after(leg0, at, path)
 	for k in _nb:
 		_pred[k] = PackedInt32Array(extra[k].keys())
 

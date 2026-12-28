@@ -58,6 +58,7 @@ var _end := PackedInt32Array()
 var _spin := PackedInt32Array()
 var _end_leg := PackedInt32Array()
 var _spin_leg := PackedInt32Array()
+var _step_legs := PackedInt32Array()  # per (block, heading): legs a step reaches (_step_masks)
 var _pred: Array[PackedInt32Array] = []  # per block: blocks with a move ending there
 var _v: Array[PackedFloat32Array] = []  # per leg: plain values
 var _custom := {}  # "leg|used sites" -> values leaving out those sites on that leg
@@ -119,8 +120,9 @@ func _tables() -> void:
 	_end.fill(-1)
 	_spin.resize(n)
 	_spin.fill(-1)
-	_end_leg.resize(n * _nl)
-	_spin_leg.resize(n * _nl)
+	_end_leg = _identity_legs(n)
+	_spin_leg = _identity_legs(n)
+	_step_masks()
 	var preds: Array[Dictionary] = []
 	preds.resize(_nb)
 	for k in _nb:
@@ -152,7 +154,12 @@ func _tables() -> void:
 						_spin[j] = e
 					else:
 						_end[j] = e
+					var touched := _touched(k, h, path.size())
+					if touched == 0:
+						continue  # leg unchanged from every leg (filled in)
 					for leg0 in _nl:
+						if not (touched >> leg0) & 1:
+							continue
 						var leg: int = b.leg_after(leg0, at, path)
 						if spin:
 							_spin_leg[j * _nl + leg0] = leg
@@ -161,6 +168,49 @@ func _tables() -> void:
 	_pred.resize(_nb)
 	for k in _nb:
 		_pred[k] = PackedInt32Array(preds[k].keys())
+
+
+## Per-move leg table for n moves with every move leaving the leg unchanged:
+## [0, 1, .., _nl - 1] n times.
+func _identity_legs(n: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for leg in _nl:
+		out.append(leg)
+	while out.size() < n * _nl:
+		out.append_array(out.slice(0, mini(out.size(), n * _nl - out.size())))
+	return out
+
+
+## Fills _step_legs: per (block, heading), a bit per leg the one-block step
+## from that block that way reaches (Board.reaches). Board.leg_after moves a
+## boat off leg l only on a step that reaches l, so a move whose steps reach
+## no leg leaves every leg as it was, and the tables skip leg_after for it.
+func _step_masks() -> void:
+	var b := _board
+	assert(_nl < 63, "a leg bit per leg in an int")
+	_step_legs.resize(_nb * 8)
+	_step_legs.fill(0)
+	for k in _nb:
+		var p := Vector2i(k % b.width, k / b.width)
+		if not b.is_open(p):
+			continue
+		for h in 8:
+			var q := p + Rules.DIRS[h]
+			var mask := 0
+			for leg in _nl:
+				if b.reaches(leg, p, q):
+					mask |= 1 << leg
+			_step_legs[k * 8 + h] = mask
+
+
+## The legs reached by any of the n one-block steps from block k heading h.
+func _touched(k: int, h: int, n: int) -> int:
+	var d := Rules.DIRS[h]
+	var step: int = d.y * _board.width + d.x
+	var mask := 0
+	for i in n:
+		mask |= _step_legs[(k + i * step) * 8 + h]
+	return mask
 
 
 ## Values for leg `leg`, camping at no site marked in `excluded` (per site, 1
