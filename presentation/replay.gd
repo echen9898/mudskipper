@@ -241,7 +241,7 @@ func _build_hud() -> void:
 func _draw_wind() -> void:
 	if _steps.is_empty():
 		return
-	BoardView.draw_wind(_wind, Vector2(get_viewport_rect().size.x - 34, 34), _steps[_shown].wind, Rules.DIRS)
+	BoardView.draw_wind(_wind, Vector2(get_viewport_rect().size.x - 46, 52), _steps[_shown].wind, Rules.DIRS)
 
 
 ## The boat to move next and where it is, for the grid and move preview.

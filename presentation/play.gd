@@ -528,4 +528,4 @@ func _build_hud() -> void:
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_cards)
 	layer.add_child(_wind)
-	_wind.draw.connect(func() -> void: if _game != null: BoardView.draw_wind(_wind, Vector2(get_viewport_rect().size.x - 34, 34), (_game.wind + _spend) % 8, Rules.DIRS))
+	_wind.draw.connect(func() -> void: if _game != null: BoardView.draw_wind(_wind, Vector2(get_viewport_rect().size.x - 46, 52), (_game.wind + _spend) % 8, Rules.DIRS))

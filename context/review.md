@@ -49,3 +49,7 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --setup=v4 --players=4 --humans=1`.
 - **Calls made alone:** layout, colours, short card labels (TOW, FOG, OAR, +1, MOON, NE); Godot's fallback font (a pixel font is a later polish item).
 - **Judge:** the look; whether hidden hands in hot seat is the rule you want.
+
+## Item 9: wind rose
+- **What:** the wind indicator (top right in play and replay) is now a compass rose: parchment disc, double ring with 32 ticks, an 8-point star, a red three-petal north marker, and a bold blue wind arrow (white outline) blowing from the wind's source. Drawn in code (`BoardView.draw_wind`), crisp at any zoom. The chart's own rose is unchanged.
+- **Judge:** the look and size (about 60 px across).
