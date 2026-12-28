@@ -98,3 +98,8 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 ## Item 23: wakes
 - **What:** `presentation/wakes.gd`: foam specks on the overlay (above the water, under land and boats), snapped to the 2 px grid, laid as a boat glides: a 1-block move (a beat) only throws bow spray; 2 to 3 blocks a short V; 4 or more (spinnaker) a long V with a centre trail; specks spread and fade over about 2 s. In play.
 - **Not checked by eye:** the frame checks stop before a boat glides, so I haven't watched it move. Play a few turns and judge strength, length and colour. Not added: the bobbing/pitching of the boat itself, and a faint ripple at rest (section 33).
+
+## Item 20: lighthouses
+- **What:** `presentation/lighthouses.gd`: 5 code-drawn Maine styles (white cone; black-and-white bands; square tower with a keeper's house; red brick; squat granite), each with a gallery, a yellow lantern room and a red cap. Two per map, on the headlands most surrounded by sea, far apart, seeded by the map; lamps glow at dusk/night. In play only.
+- **Checked:** all 5 styles by a frame with them placed in view on purpose (that placement was removed). Not checked: where they stand on standard_1 (about (1840, 425) px and (80, 47) px; the second one is right at the map's corner, so pick a better rule if it looks wrong). The night glow was much too bright and has been turned down, but not re-checked by eye.
+- **Judge:** the styles; whether the headland rule picks good spots; code-drawn here rather than through the bake: move them into the bake if you want them in the map art.

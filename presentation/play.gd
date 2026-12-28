@@ -28,6 +28,7 @@ const PixelButton := preload("res://presentation/ui/pixel_button.gd")
 const NightLights := preload("res://presentation/night_lights.gd")
 const Clouds := preload("res://presentation/clouds.gd")
 const Wakes := preload("res://presentation/wakes.gd")
+const Lighthouses := preload("res://presentation/lighthouses.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
 const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
@@ -57,6 +58,7 @@ var _humans := 1
 var _view := BoardView.new()
 var _chart := ChartView.new()
 var _hud := Label.new()
+var _lights_ashore := Lighthouses.new()  # lighthouses on headlands
 var _wakes := Wakes.new()  # foam under gliding boats
 var _clouds := Clouds.new()  # drifting with the wind
 var _lamps := NightLights.new()  # lanterns, campfires, anchor lights
@@ -153,6 +155,8 @@ func _ready() -> void:
 		_hud.text = why
 		return
 	_view.get("_baked").overlay.add_child(_wakes)  # above the water, under land and boats
+	_view.add_child(_lights_ashore)
+	_lights_ashore.setup(_board, _board.width * 131 + _board.height)  # seeded by the map
 	_frame.board_px = Vector2(_board.width, _board.height) * BLOCK
 	add_child(_frame)
 	# the camera stays inside the border (section 28)
@@ -462,6 +466,7 @@ func _show() -> void:
 	_update_preview()
 	_clouds.set_wind(g.wind)
 	var tint := Daylight.tint(g.cfg, g.round_no)
+	_lights_ashore.set_dark(clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0))
 	_lamps.set_dark(clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0))
 	_light.color = _light.color.lerp(tint, minf(1.0, get_process_delta_time() * 1.5)) if _light.is_inside_tree() else tint
 	_view.redraw()
