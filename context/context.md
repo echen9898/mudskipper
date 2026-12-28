@@ -1415,3 +1415,5 @@ Still open from section 37: how to shorten the race (Claude recommends shortenin
 - Missing outlines on land features; texture for rocks, cliffs and grass.
 
 **Fine for now:** wakes; campsite looks (apart from occlusion).
+
+**Decided (Eric, session 24), race length:** keep the long circuit_1 course (about 113 rounds to the first finish). Boats sail and camp more on it, and a longer race leaves room for strategy and for refilling wind cards and spinnakers. Target a **ratio** instead: camp on **about a third of nights** (30 to 40%; the probe gave 26%: 1.9 camps against 5.4 nights at sea). **Raise the card caps:** compare wind cards / spinnakers 5/2 (today), 7/3 and 9/4, 50 games each, and pick by the camp ratio and the spread of wins by seat.
