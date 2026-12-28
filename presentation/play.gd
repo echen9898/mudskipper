@@ -306,6 +306,7 @@ func _play(t: RefCounted) -> void:
 		_from[j] = _game.players[j].pos
 	if _game.play(t) != "":
 		_game.play(_bot.fallback(_game))
+	Launch.write_slot(Launch.AUTOSAVE, {"args": _args, "state": _game.save_state(), "facing": _view.facing})
 	_t = 0.0
 	_wait = BOT_PAUSE
 	_raise = false

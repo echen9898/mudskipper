@@ -15,6 +15,7 @@ const SETUP_FILE := "user://setup.json"
 const SAVE_FILE := "user://save.json"  # the single save before slots; moved into slot 1
 const SAVE_DIR := "user://saves/"
 const SLOTS := 5
+const AUTOSAVE := SLOTS  # a sixth, hidden slot written after every turn; Continue sees it, the slot menu doesn't
 const SHOT_WIDTH := 320  # px wide a slot's screenshot is kept at
 const Solver := preload("res://core/solver.gd")
 const Route := preload("res://core/route.gd")
@@ -234,7 +235,7 @@ static func slot_shot(i: int, dir: String = SAVE_DIR) -> Texture2D:
 static func newest_slot(dir: String = SAVE_DIR) -> int:
 	var best := -1
 	var best_time := -INF
-	for i in SLOTS:
+	for i in SLOTS + 1:  # the autosave too
 		var d := read_slot(i, dir)
 		if not d.is_empty() and float(d.get("time", 0.0)) > best_time:
 			best = i

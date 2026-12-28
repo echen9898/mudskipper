@@ -178,6 +178,9 @@ func test_continue_picks_the_newest_save_slot() -> void:
 	Launch.write_slot(3, {"args": PackedStringArray(), "state": {}}, null, dir)
 	check(Launch.newest_slot(dir) == 3, "overwriting a slot makes it the newest")
 	check(Launch.slot_shot(3, dir) == null, "an overwrite without a picture drops the old one")
-	for i in Launch.SLOTS:
+	Launch.write_slot(Launch.AUTOSAVE, {"args": PackedStringArray(), "state": {}, "facing": 2}, null, dir)
+	check(Launch.newest_slot(dir) == Launch.AUTOSAVE, "Continue picks the autosave when it is newest")
+	check(int(Launch.read_slot(Launch.AUTOSAVE, dir).facing) == 2, "a save keeps the camera facing")
+	for i in Launch.SLOTS + 1:
 		DirAccess.remove_absolute(Launch.slot_file(i, dir))
 		DirAccess.remove_absolute(Launch.shot_file(i, dir))
