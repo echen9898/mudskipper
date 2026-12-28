@@ -6,10 +6,12 @@ extends Node2D
 ## away from its shadow), a darker underside, a little noise breaking up
 ## four flat tones. Its shadow on the sea comes from the same field, offset
 ## and tinted. Clouds wrap round the map. Seeded, so a map always gets the
-## same sky. Call setup() once, set_wind() as the wind changes.
+## same sky, and a flock of birds now and then (birds.gd, a child, so over
+## the clouds). Call setup() once, set_wind() as the wind changes.
 
 const COUNT := 6
 const SPEED := 9.0  # px per second at zoom 1
+const Birds := preload("res://presentation/birds.gd")
 const BLOCK := Vector2(32, 18)  # as BoardView.BLOCK (no preload needed)
 ## the 8 compass steps, as Rules.DIRS (y down): N, NE, E, SE, S, SW, W, NW
 const DIRS: Array[Vector2] = [Vector2(0, -1), Vector2(1, -1), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(-1, 1), Vector2(-1, 0), Vector2(-1, -1)]
@@ -42,6 +44,9 @@ func setup(size: Vector2, seed_value: int) -> void:
 	noise.frequency = 0.07 * TEXEL
 	noise.fractal_octaves = 2
 	z_index = 50
+	var birds := Birds.new()
+	add_child(birds)
+	birds.setup(seed_value + 1)
 	for k in COUNT:
 		var shaded := shade(puffs(rng), noise)
 		var at := _area.position + Vector2(rng.randf() * _area.size.x, rng.randf() * _area.size.y)
