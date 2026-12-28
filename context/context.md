@@ -1362,3 +1362,14 @@ Build plan:
 3. Time the night bot build on circuit_1 (9 s on standard_1); if it's slow, it already runs on a thread in play.
 4. Re-run the v4 balance on circuit_1 (day/night table, camp cap, card worth, anchor bonus) since settings are per map (section 26); keep 8/8 and cap 3 unless the numbers say otherwise, and log the results here.
 5. Tests green, `test_every_map_baked_and_current` green, one commit per step.
+
+**Found (session 24), coverage on circuit_1:** with no coves circuit_1 has 0 campsites (padding closes every shore block). Coves built (section 30), but even every cove the coasts allow (56 at spacing 3) covers little of the corridor (1,446 open blocks within 3 of the shortest route), because the route crosses wide open water:
+
+| site_reach | ≥1 site in reach | ≥2 sites |
+|---|---|---|
+| 5 (v4's) | 38% | 11% |
+| 8 | 73% | 58% |
+| 10 | 86% | 78% |
+| 12 | 93% | 89% |
+
+Waiting on Eric: longer reach plus an earlier dusk, islets in the open stretches, or both.
