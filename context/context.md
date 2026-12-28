@@ -1382,6 +1382,8 @@ Waiting on Eric: longer reach plus an earlier dusk, islets in the open stretches
 3. Night bot build on circuit_1: **96 s** (native NightCore; 9 s on standard_1). Play builds it on a thread, so humans can move but the first bot turn waits. A speed-up is a separate job if it bothers in play.
 4. **For Eric's eye:** a one-block cove reads only as a small dent in the cliff art (`godot --path . res://presentation/map_test.tscn --windowed -- --at=57,42 --zoom=2`); the campsite icon will mark it in play.
 
+**Built (session 24), group E:** night bot build on the standard setup (circuit_1, v4 caps 7/3) **168 s to about 6 s**: NightCore iterates by phase (each turn moves the phase on, so sweep the phases backwards and update a phase's blocks on all cores), and the move tables skip `Board.leg_after` for moves that reach no leg. Same values bit for bit between C++ and GDScript; against the old kernel within EPS, except boxed-in and camp states the old queue never re-settled, which drop (a fix). Details in review.md.
+
 ## 38. Eric's notes after a look (session 24): future tasks, not yet planned
 
 Still open from section 37: how to shorten the race (Claude recommends shortening the course to about 50 fixed-wind turns, keeping 8/8 days).
