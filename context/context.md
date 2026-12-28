@@ -1446,3 +1446,13 @@ Eric: once the card-cap rollouts finish, build everything in section 38 without 
 - **H. Campsite readability:** small rocks (or cliffs) on shores that look like campsites but aren't; make campsites behind land easier to spot.
 - **I. Build (Eric: go for it, we can change it later):** full 3D lighthouse models with more realistic pixel-art renders; trees as full sprites (fixes broken outlines), land outlines and rock, cliff and grass textures. Commit as you go.
 - **J. Build last (Eric: go for it, can change later):** the camera swinging to four facings (N, E, S, W) at the player's command, campsites visible from every facing. The baked art is lit and drawn for one facing, so this likely means baking four views per map (or rendering the land from heights per facing); plan in review.md first, then build. Commit as you go.
+
+**Card-cap rollouts (session 24), circuit_1, 50 games each, 4 night bots.** Camp share = camps / (camps + nights at sea).
+
+| caps wind/spin | camps | nights at sea | camp share | first finish | seat wins 1/2/3/4 | solver build |
+|---|---|---|---|---|---|---|
+| 5/2 (v4) | 1.9 | 5.6 | 25% | 115 | 11/13/12/14 | 97 s |
+| 7/3 | 2.2 | 5.7 | 28% | 122 | 23/9/9/9 | 171 s |
+| 9/4 | 2.2 | 5.7 | 28% | 122 | 22/6/11/11 | 266 s |
+
+Raised caps barely move the ratio and both give **seat 1 nearly half the wins** (about 3 sd over fair, twice), and the build time grows with the hand size. Next: 7/3 with `camp_max` 4 and 5.
