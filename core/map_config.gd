@@ -16,6 +16,11 @@ var hill_step := 0.12  # noise per height step above the land level
 var edge := 2  # blocks of open water kept along the map edge
 var channel := 2  # every water block sits in a channel x channel square of water
 var pad := false  # water touching land (side or corner) is closed to sailing
+## coves (context section 30): up to this many one-block notches cut into
+## straight coasts of a padded map, each a campsite spot with its mouth
+## reopened; at least cove_spacing blocks apart
+var coves := 0
+var cove_spacing := 4.0
 ## island shapes (context section 27): each a Dictionary {"shape": "ellipse",
 ## "center": [x, y], "radius": [rx, ry] as fractions of the map, optional
 ## "angle" in degrees, "rough" (noise weight, default 0.5), "sea" (cuts water

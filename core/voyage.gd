@@ -59,7 +59,7 @@ static func setup(board: RefCounted, cfg: RefCounted, map_start: Vector2) -> voi
 				if board.in_bounds(q) and board.is_land(q):
 					near += 1
 					side += 1 if d % 2 == 0 else 0
-			if side > 0:
+			if side > 0 and (board.coves.is_empty() or board.coves.has(b)):  # padded maps camp in coves only
 				shore.append(b)
 			elif near == 0:
 				open_sea.append(b)

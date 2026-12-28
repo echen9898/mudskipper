@@ -1119,6 +1119,8 @@ Builds section 20 items 1, 2, 3 and 5. Currents (4) and the camera rule (6) come
 
 **Proposed with it (Claude, not objected to):** the map owns the coves (`coves`, `cove_spacing` in the map config, from the map's seed, baked), placed only where the land is deep enough behind and beside the notch; the voyage picks which coves are in use (`campsites`, `campsite_spacing`), unused coves stay as empty notches; maps without padding (standard_1) keep today's shore-block picking. A site's `land_dir` points to the back of the cove, so camp energy is unchanged. Checks: tests (each site has land on three straight sides, each mouth reachable from sailable water, standard_1 hash unchanged), chart and close-view frames, then rebake circuit_1. Pinned cove positions (for the "camp detour" recipe, section 28) later.
 
+**Built (session 24), the carving:** `MapConfig.coves` (0 = none, so every map is unchanged) and `cove_spacing` (4). `MapGen._carve_coves` runs after the channel and lake clean-up: a candidate is a land block with land behind and on both sides, water in front (the mouth), and a block ahead of the mouth that padding leaves open; picked in a seeded order, spaced, away from the start and its beach; the notch becomes water and, after padding, the notch and mouth are reopened. `Board.coves` lists the notches; on a padded map the voyage camps only in coves (`make_site` already points `land_dir` to the back). Test: `test_coves_are_notches_with_one_way_in`. Not yet switched on for circuit_1 (see section 37: coverage).
+
 ## 31. Start/finish square and new boat sheets (decided, Eric, session 18)
 
 **Start and finish square (build first):**

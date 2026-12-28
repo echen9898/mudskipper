@@ -5,7 +5,7 @@ extends RefCounted
 ##    shapes plus noise (context section 27), with open water forced round
 ##    the course and along the map edge.
 ## 2. Clean-up at block level: no water channel narrower than `channel`
-##    blocks, no enclosed lakes, and shore padding if `pad`.
+##    blocks, no enclosed lakes, coves, and shore padding if `pad`.
 ## 3. Corner heights from the same value; shore type and trees from more
 ##    noise, for the art.
 ## 4. Course: start line, marks A, B, C and their gates.
@@ -56,6 +56,7 @@ static func generate(cfg: RefCounted) -> RefCounted:
 	var slots := _force_beach(cfg, mask, start)
 	_widen_channels(mask, w, h, cfg.channel)
 	_fill_lakes(mask, w, h, start)
+	var coves := _carve_coves(cfg, mask, start, slots)
 	# heights on art-cell corners, in block units: corner (i, j) is at (i/2, j/2)
 	var cw := 2 * w + 1
 	var levels := PackedByteArray()
@@ -66,6 +67,10 @@ static func generate(cfg: RefCounted) -> RefCounted:
 	board.set_land(mask, levels)
 	if cfg.pad:
 		_pad(board)
+	for c: Array in coves:  # reopen the notch and its mouth
+		for b: Vector2i in c:
+			board.closed[b.y * w + b.x] = 0
+		board.coves.append(c[0])
 	board.beach = slots
 	board.beach_land = -Vector2i(cfg.beach_dir.round())
 	var shore_noise := _noise(cfg.seed_value + 1, cfg.frequency * 2.0)
@@ -188,6 +193,63 @@ static func _widen_channels(mask: PackedByteArray, w: int, h: int, size: int) ->
 			if mask[k] == 0 and keep[k] == 0:
 				mask[k] = 1
 				changed = true
+
+
+## Cuts up to cfg.coves notches into mask (context section 30), each a land
+## block turned to water: land behind it and on both sides, water in front
+## (the mouth), and a block ahead of the mouth that padding leaves open, so
+## the mouth is the way in from open sea. Picked
+## in a seeded random order, cove_spacing apart, away from the start and its
+## beach. Returns [notch, mouth] pairs.
+static func _carve_coves(cfg: RefCounted, mask: PackedByteArray, start: Vector2i, slots: Array[Vector2i]) -> Array[Array]:
+	var out: Array[Array] = []
+	if cfg.coves <= 0:
+		return out
+	var w: int = cfg.width
+	var h: int = cfg.height
+	var is_land := func(b: Vector2i) -> bool: return b.x >= 0 and b.y >= 0 and b.x < w and b.y < h and mask[b.y * w + b.x] == 1
+	var is_sea := func(b: Vector2i) -> bool: return b.x >= 0 and b.y >= 0 and b.x < w and b.y < h and mask[b.y * w + b.x] == 0
+	var cands: Array[Array] = []
+	for y in h:
+		for x in w:
+			var b := Vector2i(x, y)
+			if not is_land.call(b) or Vector2(b - start).length() < cfg.start_clear + 3.0:
+				continue
+			var near_beach := false
+			for s in slots:
+				near_beach = near_beach or Vector2(b - s).length() < 4.0
+			if near_beach:
+				continue
+			for d: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]:
+				var side := Vector2i(d.y, d.x)
+				var ok: bool = is_sea.call(b + d) and is_land.call(b - d) and is_land.call(b + side) and is_land.call(b - side)
+				var way_out := false  # a block in front of the mouth stays open after padding
+				for k in [-1, 0, 1]:
+					var f: Vector2i = b + d * 2 + side * k
+					var clear := true
+					for q: Vector2i in [f + Vector2i(-1, -1), f + Vector2i(0, -1), f + Vector2i(1, -1), f + Vector2i(-1, 0), f, f + Vector2i(1, 0), f + Vector2i(-1, 1), f + Vector2i(0, 1), f + Vector2i(1, 1)]:
+						clear = clear and (is_sea.call(q) or not (q.x >= 0 and q.y >= 0 and q.x < w and q.y < h))
+					way_out = way_out or (clear and is_sea.call(f))
+				ok = ok and way_out
+				if ok:
+					cands.append([b, b + d])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = cfg.seed_value + 3
+	for k in range(cands.size() - 1, 0, -1):
+		var j := rng.randi_range(0, k)
+		var t: Array = cands[k]
+		cands[k] = cands[j]
+		cands[j] = t
+	for c: Array in cands:
+		if out.size() == cfg.coves:
+			break
+		var far := true
+		for o: Array in out:
+			far = far and Vector2(c[0] - o[0]).length() >= cfg.cove_spacing
+		if far:
+			out.append(c)
+			mask[c[0].y * w + c[0].x] = 0
+	return out
 
 
 ## Closes every water block with land on a side or a corner (context

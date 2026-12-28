@@ -17,7 +17,7 @@ func test_channels_at_least_two_wide() -> void:
 	var b := MapGen.generate(MapConfig.new())
 	for y in b.height:
 		for x in b.width:
-			if b.is_land(Vector2i(x, y)):
+			if b.is_land(Vector2i(x, y)) or _in_cove(b, Vector2i(x, y)):
 				continue
 			var in_square := false
 			for dy in [-1, 0]:
@@ -79,16 +79,49 @@ func test_padding_closes_shore_water() -> void:
 			for d in 9:
 				var q := p + Vector2i(d % 3 - 1, d / 3 - 1)
 				shore = shore or b.in_bounds(q) and b.is_land(q)
+			if _in_cove(b, p):
+				continue
 			if shore != (b.closed[y * b.width + x] == 1) or (shore and b.is_open(p)):
 				check(false, "block %s: next to land %s, closed %s" % [p, shore, b.closed[y * b.width + x]])
 				return
+
+
+## True if p is a cove's notch or mouth (the open block beside a notch).
+func _in_cove(b: RefCounted, p: Vector2i) -> bool:
+	for c: Vector2i in b.coves:
+		if c == p or (absi(c.x - p.x) + absi(c.y - p.y) == 1 and b.is_open(p)):
+			return true
+	return false
+
+
+func test_coves_are_notches_with_one_way_in() -> void:
+	var cfg := _circuit()
+	cfg.coves = 40
+	var b := MapGen.generate(cfg)
+	check(b.coves.size() >= 20, "circuit_1 fits at least 20 coves, got %d" % b.coves.size())
+	var sides: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+	for c in b.coves:
+		var land := 0
+		var ways: Array[Vector2i] = []
+		for d in sides:
+			land += 1 if b.is_land(c + d) else 0
+			if b.is_open(c + d):
+				ways.append(c + d)
+		check(b.is_open(c) and land == 3 and ways.size() == 1, "cove %s: open notch, land on 3 sides, one mouth" % c)
+		if ways.size() != 1:
+			return
+		var out := false  # the mouth leads to water no land touches
+		for e in 9:
+			var q: Vector2i = ways[0] + 2 * (ways[0] - c) + Vector2i(e % 3 - 1, e / 3 - 1) - (ways[0] - c)
+			out = out or (q != ways[0] and q != c and b.is_open(q) and not _in_cove(b, q))
+		check(out, "cove %s: its mouth opens onto sailable water" % c)
 
 
 func test_channels_at_least_four_wide() -> void:
 	var b := MapGen.generate(_circuit())
 	for y in b.height:
 		for x in b.width:
-			if b.is_land(Vector2i(x, y)):
+			if b.is_land(Vector2i(x, y)) or _in_cove(b, Vector2i(x, y)):
 				continue
 			var in_square := false
 			for k in 16:

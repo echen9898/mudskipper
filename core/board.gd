@@ -18,8 +18,9 @@ var width: int
 var height: int
 var land: PackedByteArray  # per block, 1 = land
 ## per block, 1 = water closed to sailing: shore padding (map config `pad`,
-## context section 27); a campsite reopens its block
+## context section 27); a cove's notch and mouth are reopened
 var closed: PackedByteArray
+var coves: Array[Vector2i] = []  # cove notches (section 30): campsite spots on padded maps
 var corners: PackedByteArray  # per art-cell corner, land level 0..MAX_LEVEL
 var shore: PackedByteArray  # per art cell, top of its lowest step: 0 granite, 1 beach
 var trees: Array[Vector2i] = []  # art cells with a spruce
