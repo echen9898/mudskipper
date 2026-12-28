@@ -97,6 +97,9 @@ var _haul_goal: Array[float] = []
 var _haul_dir: Array[Vector2] = []  # per boat: the way up its camp beach
 var _drawn: Array = []  # per boat: [block, drawn position in blocks, occluder row]
 var _ring := Node2D.new()  # the whose-turn ring: over the land, under the boat
+## the mark buoys, each its own node sorted by row with the boats and hidden
+## by land in front, so a buoy hides a boat behind it (section 39, D1)
+var _buoys: Array[Node2D] = []
 var _masks := {}  # cache: [size, fill, width] -> rounded-box mask texture
 var _pulse := 0.0  # seconds since the runway pulse last left the boat
 var _clock := 0.0  # seconds since start, for the ring
@@ -124,7 +127,37 @@ func load_board(board: RefCounted, pack: RefCounted, map_name: String) -> String
 	_ring.material = _baked.occluder(Vector2.ZERO, 0.0)
 	_ring.draw.connect(_draw_ring)
 	add_child(_ring)
+	_add_buoys()
 	return ""
+
+
+## One node per mark buoy, added before the boats so a boat in the same row
+## draws over it; a boat a row or more behind (higher up the screen) is under it.
+func _add_buoys() -> void:
+	var letter := 0
+	for l in _board.legs.size():
+		var m: Vector2i = _board.gate_mark(l)
+		if _board.first_gate(l):
+			continue  # a mark's two gate legs: drawn once, at the second
+		if m.x < 0 and l == _board.legs.size() - 1 or m.x < 0 and l == 0 and _board.legs[l].size() == 1:
+			continue  # a start or finish square, or an old finish area: _draw_overlay()
+		var centre := (Vector2(m) + Vector2(0.5, 0.62)) * BLOCK
+		var row := float(m.y)
+		if m.x < 0:  # a leg with no mark (no map has one today): its area's middle
+			centre = Vector2.ZERO
+			for b: Vector2i in _board.legs[l]:
+				centre += (Vector2(b) + Vector2(0.5, 0.5)) * BLOCK / _board.legs[l].size()
+			row = centre.y / BLOCK.y - 0.5
+		var n := Node2D.new()
+		n.position = centre.round()
+		n.z_index = int(row * 10)
+		n.material = _baked.occluder(n.position, row)
+		var k := letter
+		# every mark is rounded to port for now (context section 29)
+		n.draw.connect(func() -> void: _buoy(n, Vector2.ZERO, BUOY_DONE if l < leg else BUOY_RED, true, char(65 + k), l < leg))
+		add_child(n)
+		_buoys.append(n)
+		letter += 1
 
 
 ## Adds the boat for the next seat, with its P1..P4 label.
@@ -512,6 +545,8 @@ func _draw_ring() -> void:
 ## Redraws the course, grid and preview (after changing them).
 func redraw() -> void:
 	_baked.overlay.queue_redraw()
+	for n in _buoys:
+		n.queue_redraw()
 
 
 ## A campsite icon centred at c (context section 36, item 10): an A-frame
@@ -572,25 +607,16 @@ func _draw_overlay() -> void:
 	for b in shadows:
 		_box(o, b, 1, SHADOW, 0)
 	_line_squares(o)
-	var font := ThemeDB.fallback_font
-	var letter := 0
 	for l in _board.legs.size():
 		var centre := Vector2.ZERO
 		for b: Vector2i in _board.legs[l]:
 			centre += (Vector2(b) + Vector2(0.5, 0.5)) * BLOCK / _board.legs[l].size()
-		var m: Vector2i = _board.gate_mark(l)
-		if _board.first_gate(l):
-			continue  # a mark's two gate legs: drawn once, at the second
-		if m.x >= 0:
-			centre = (Vector2(m) + Vector2(0.5, 0.62)) * BLOCK
-		if m.x < 0 and (l == 0 or l == _board.legs.size() - 1) and _board.legs[l].size() == 1:
+		if _board.first_gate(l) or _board.gate_mark(l).x >= 0:
+			continue  # marks are their own nodes: _add_buoys()
+		if (l == 0 or l == _board.legs.size() - 1) and _board.legs[l].size() == 1:
 			pass  # a start or finish square: _line_squares()
-		elif m.x < 0 and l == _board.legs.size() - 1:
+		elif l == _board.legs.size() - 1:
 			_finish_flag(o, centre.round())  # ponytail: a finish area (old voyages) keeps the flag
-		else:
-			# every mark is rounded to port for now (context section 29)
-			_buoy(o, centre.round(), BUOY_DONE if l < leg else BUOY_RED, true, char(65 + letter), l < leg)
-			letter += 1
 	# the line ends beside a start or finish square stay closed but aren't
 	# drawn: the approach tiles show the way in (context section 31)
 	for k in _board.campsites.size():
@@ -638,18 +664,18 @@ static func pulse_at(t: float, k: int) -> float:
 ## Its letter (A, B, C: the order to sail the marks) stands beside it. A
 ## mark already rounded (`done`) drops its arrow and greys its letter.
 func _buoy(o: Node2D, c: Vector2, colour: Color, to_port: bool, letter: String, done := false) -> void:
-	o.draw_set_transform(c, 0.0, Vector2.ONE * BUOY_SCALE)
-	o.draw_circle(Vector2(0, 1), 8, Color(0, 0, 0, 0.25))
-	o.draw_rect(Rect2(-5, -16, 10, 17), Color.BLACK)
-	o.draw_rect(Rect2(-4, -15, 8, 15), colour)
-	o.draw_rect(Rect2(-4, -10, 8, 3), Color.WHITE)
+	# scaled by hand, not with draw_set_transform: the land occluder reads
+	# the drawn points, which a draw transform would leave unscaled
+	var k := BUOY_SCALE
+	o.draw_circle(c + Vector2(0, 1) * k, 8 * k, Color(0, 0, 0, 0.25))
+	o.draw_rect(Rect2(c + Vector2(-5, -16) * k, Vector2(10, 17) * k), Color.BLACK)
+	o.draw_rect(Rect2(c + Vector2(-4, -15) * k, Vector2(8, 15) * k), colour)
+	o.draw_rect(Rect2(c + Vector2(-4, -10) * k, Vector2(8, 3) * k), Color.WHITE)
 	var font := ThemeDB.fallback_font
-	var at := Vector2(8 * BUOY_SCALE, -2)  # the letter, unscaled so it stays crisp
+	var at := c + Vector2(8 * k, -2)  # the letter, unscaled so it stays crisp
 	if done:
-		o.draw_set_transform(c)
 		o.draw_string_outline(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, 0.5))
 		o.draw_string(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, BUOY_DONE)
-		o.draw_set_transform(Vector2.ZERO)
 		return
 	# the arrow: three quarters of a flat ellipse, its head at the open end
 	var pts := PackedVector2Array()
@@ -657,18 +683,16 @@ func _buoy(o: Node2D, c: Vector2, colour: Color, to_port: bool, letter: String, 
 	for n in 25:
 		# from the near side; y runs down the screen, so +angle is clockwise
 		var a := PI / 2.0 + (-sweep if to_port else sweep) * n / 24.0
-		pts.append(Vector2(cos(a) * 11.0, -27.0 + sin(a) * 4.0))
-	o.draw_polyline(pts, Color.BLACK, 3.0)
-	o.draw_polyline(pts, Color.WHITE, 1.0)
+		pts.append(c + Vector2(cos(a) * 11.0, -27.0 + sin(a) * 4.0) * k)
+	o.draw_polyline(pts, Color.BLACK, 3.0 * k)
+	o.draw_polyline(pts, Color.WHITE, 1.0 * k)
 	var tip := pts[-1]
 	var back := (pts[-1] - pts[-3]).normalized()
-	var head := PackedVector2Array([tip + back * 4.0, tip - back * 2.0 + back.orthogonal() * 3.0, tip - back * 2.0 - back.orthogonal() * 3.0])
+	var head := PackedVector2Array([tip + back * 4.0 * k, tip + (-back * 2.0 + back.orthogonal() * 3.0) * k, tip + (-back * 2.0 - back.orthogonal() * 3.0) * k])
 	o.draw_colored_polygon(head, Color.WHITE)
-	o.draw_polyline(head + PackedVector2Array([head[0]]), Color.BLACK, 1.0)
-	o.draw_set_transform(c)
+	o.draw_polyline(head + PackedVector2Array([head[0]]), Color.BLACK, 1.0 * k)
 	o.draw_string_outline(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color.BLACK)
 	o.draw_string(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
-	o.draw_set_transform(Vector2.ZERO)
 
 
 ## The start and finish squares (context section 31): a solid green rounded

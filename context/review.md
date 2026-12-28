@@ -164,3 +164,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1`, then Tab for the chart.
 - **Calls made alone:** the name tag in every view (a rose that is "the same one" in both views needed it in both or neither, and the name helps at a glance); the margin placement on the chart.
 - **Judge:** the size; whether the "wind NW" tag in the close view repeats the prompt line too much.
+
+## Second run (section 39), D1: buoys hide boats behind them
+- **What:** each mark buoy (can, stripe, arrow, letter) is now its own node, sorted by row with the boats (`z_index` = row x 10, like a boat) and carrying the land occluder at its own row, instead of being drawn on the overlay under everything. A boat a row or more behind a buoy (higher up the screen) is now hidden behind it, a boat in front or in the same row draws over it, and land in front of a buoy still hides it (land behind it no longer clips its arrow). `_buoy` scales its points by hand instead of with `draw_set_transform`, since the occluder reads the drawn points.
+- **See it:** `godot --path . res://presentation/replay.tscn -- --game=3` and watch a boat round mark A from the north.
+- **Calls made alone:** the arrow and the letter count as part of the buoy, so they hide a boat behind too; the P1..P4 labels stay over everything.
+- **Judge:** whether the arrow should stay over boats behind (it's tall, so it covers more of a boat behind than the can does).
