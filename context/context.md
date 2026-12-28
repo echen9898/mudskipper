@@ -1381,3 +1381,37 @@ Waiting on Eric: longer reach plus an earlier dusk, islets in the open stretches
 2. Setups v1 to v4 and circuit_v3 deleted. `Launch.DEFAULT`, home and saved launch settings (a deleted setup falls back to standard) point at standard; tests that need the old boards name the parts (`{"map": "standard_1", "voyage": "out_and_back_v3", "rules": "v3"}`, or circuit_1 + `circuit_1` voyage + v3). **standard_1 stays**: tests use it (pinned hash, solver checks, fast). map_test and dump_board default to circuit_1.
 3. Night bot build on circuit_1: **96 s** (native NightCore; 9 s on standard_1). Play builds it on a thread, so humans can move but the first bot turn waits. A speed-up is a separate job if it bothers in play.
 4. **For Eric's eye:** a one-block cove reads only as a small dent in the cliff art (`godot --path . res://presentation/map_test.tscn --windowed -- --at=57,42 --zoom=2`); the campsite icon will mark it in play.
+
+## 38. Eric's notes after a look (session 24): future tasks, not yet planned
+
+Still open from section 37: how to shorten the race (Claude recommends shortening the course to about 50 fixed-wind turns, keeping 8/8 days).
+
+**Occlusion and visibility**
+- Buoys don't occlude boats behind them; they should.
+- Campsites on the far side of land masses are hard or impossible to spot.
+- Places that look like good campsites but aren't one: make real campsites visually distinct from other land. Ideas: little rocks on that shore, or cliffs, to block off campsite-looking topography while keeping the coast varied (Eric prefers the rocks).
+- Idea: a camera that swings to four facings (N, E, S, W), chosen by the player; campsites must stay visible from every facing somehow. Would also help the campsite visuals.
+
+**Lighthouses** (they look good, but)
+- Placement: on grass, not on the cliffs, and sited so they look less cartoonish.
+- At night: project realistic light on the map, ideally a beam sweeping round, or at least a realistic glow or pulse.
+- Full 3D models and more realistic pixel-art renders; right now they look like flat vignettes.
+
+**Clouds:** a few circles looks OK, not great. Flat bases and more circles so they're puffier and filled in.
+
+**Wind rose:** use the same one in the chart view and the map view, and make it a bit bigger.
+
+**Card icons:** the spinnaker icon looks too much like the camp icon: make it a sail, stacked by how many you hold. The wind card should look like a little puff of wind.
+
+**Bots:** take too long to plan at the start again (96 s night build on circuit_1, section 37 step 3).
+
+**Menus**
+- The pause menu doesn't dim the player status/cards HUD at the bottom; it should.
+- Save: five slots, each with its write time and a screenshot of the game.
+- Load on the main menu too; Continue loads the latest save.
+
+**Land art**
+- Some tree outlines are broken by the land they sit on: fix when trees become full sprites.
+- Missing outlines on land features; texture for rocks, cliffs and grass.
+
+**Fine for now:** wakes; campsite looks (apart from occlusion).
