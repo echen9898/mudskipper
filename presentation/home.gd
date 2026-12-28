@@ -2,7 +2,8 @@ extends Node2D
 ## The home page (context section 36, item 15): "MUDSKIPPER" in balloon
 ## letters over the islands and the moving sea (standard_1's baked map, a
 ## camera drifting slowly over it), and three buttons: Setup game, Start game,
-## Quit (plus Continue when a saved game exists, item 17). Start game plays
+## Quit (plus Continue, the newest save, and Load, any of the five save
+## slots, when a saved game exists: item 17, section 39 B4). Start game plays
 ## the last setup (presentation/launch.gd). The buttons show at once; the
 ## backdrop's board is built in the background the first time (Launch caches
 ## it, with the last setup's, so Start game needn't build it either) and
@@ -15,6 +16,7 @@ const BalloonTitle := preload("res://presentation/ui/balloon_title.gd")
 const PixelButton := preload("res://presentation/ui/pixel_button.gd")
 const Launch := preload("res://presentation/launch.gd")
 const Clouds := preload("res://presentation/clouds.gd")
+const SaveSlots := preload("res://presentation/ui/save_slots.gd")
 
 var _pack := PackLoader.new()
 var _view: Node2D  # the backdrop, made once its board is ready
@@ -53,9 +55,11 @@ func _ready() -> void:
 	col.offset_top = -10
 	col.offset_bottom = 230
 	root.add_child(col)
+	var slots := SaveSlots.new()
 	var buttons: Array = []
 	if Launch.has_save():
 		buttons.append(["Continue", Color("8fcf5a"), func() -> void: Launch.continue_saved(get_tree())])
+		buttons.append(["Load", Color("b98fd6"), func() -> void: col.hide(); title.hide(); slots.open(false)])
 	buttons.append(["Setup game", Color("4fb8c9"), func() -> void: get_tree().change_scene_to_file("res://presentation/setup_screen.tscn")])
 	buttons.append(["Start game", Color("f2b33d"), func() -> void: Launch.start(get_tree())])
 	buttons.append(["Quit", Color("e8634f"), func() -> void: Launch.quit(get_tree())])
@@ -66,6 +70,10 @@ func _ready() -> void:
 		btn.custom_minimum_size = Vector2(220, 52)
 		btn.pressed.connect(b[2])
 		col.add_child(btn)
+	root.add_child(slots)
+	slots.hide()
+	slots.picked.connect(func(slot: int) -> void: Launch.load_slot(get_tree(), slot))
+	slots.closed.connect(func() -> void: col.show(); title.show())
 
 
 ## Shows board (setup's) behind the menu, fading in.

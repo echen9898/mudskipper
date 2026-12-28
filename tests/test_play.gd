@@ -134,3 +134,27 @@ func test_boards_are_built_once_per_run() -> void:
 	check(a.has_meta(preload("res://presentation/chart_view.gd").ROUTE_META), "with its chart route worked out")
 	Launch.prefetch([Setup.named("standard")])  # cached: starts no thread
 	Launch.join_all()
+
+
+func test_continue_picks_the_newest_save_slot() -> void:
+	var Launch := preload("res://presentation/launch.gd")
+	var dir := "user://test_saves/"
+	for i in Launch.SLOTS:
+		DirAccess.remove_absolute(Launch.slot_file(i, dir))
+		DirAccess.remove_absolute(Launch.shot_file(i, dir))
+	check(Launch.newest_slot(dir) == -1, "no saves: no slot")
+	var shot := Image.create(640, 400, false, Image.FORMAT_RGB8)
+	for slot: int in [1, 3, 0]:  # written in this order, a moment apart
+		Launch.write_slot(slot, {"args": PackedStringArray(["--setup=standard"]), "state": {"round_no": slot + 10}}, shot, dir)
+		OS.delay_msec(5)
+	check(Launch.newest_slot(dir) == 0, "the slot written last: %d" % Launch.newest_slot(dir))
+	var d := Launch.read_slot(3, dir)
+	check(d.state.round_no == 13 and d.args == PackedStringArray(["--setup=standard"]), "a slot reads back: %s" % [d])
+	check(Launch.read_slot(2, dir).is_empty(), "an unwritten slot is empty")
+	check(Launch.slot_shot(1, dir) != null and Launch.slot_shot(1, dir).get_width() == Launch.SHOT_WIDTH, "its screenshot is kept, scaled down")
+	Launch.write_slot(3, {"args": PackedStringArray(), "state": {}}, null, dir)
+	check(Launch.newest_slot(dir) == 3, "overwriting a slot makes it the newest")
+	check(Launch.slot_shot(3, dir) == null, "an overwrite without a picture drops the old one")
+	for i in Launch.SLOTS:
+		DirAccess.remove_absolute(Launch.slot_file(i, dir))
+		DirAccess.remove_absolute(Launch.shot_file(i, dir))

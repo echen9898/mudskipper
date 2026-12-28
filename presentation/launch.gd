@@ -1,8 +1,10 @@
 extends RefCounted
 ## How the menus start a game (context section 36, items 15 to 17): the setup
 ## chosen on the setup screen is kept in user://setup.json and handed to the
-## play scene as its command-line style arguments; a saved game is
-## user://save.json (presentation/play.gd writes and reads it).
+## play scene as its command-line style arguments. Saved games go in five
+## slots (context section 39, B4), user://saves/slot_N.save (the setup
+## arguments, the game state and the write time) with slot_N.png (a
+## screenshot); Continue loads the newest, Load picks one.
 ##
 ## It also keeps the slow work off the buttons (context section 39, B3):
 ## boards are built once per run, in the background where it can (a map takes
@@ -10,7 +12,10 @@ extends RefCounted
 ## thread when the player leaves the game instead of being waited out.
 
 const SETUP_FILE := "user://setup.json"
-const SAVE_FILE := "user://save.json"
+const SAVE_FILE := "user://save.json"  # the single save before slots; moved into slot 1
+const SAVE_DIR := "user://saves/"
+const SLOTS := 5
+const SHOT_WIDTH := 320  # px wide a slot's screenshot is kept at
 const Solver := preload("res://core/solver.gd")
 const Route := preload("res://core/route.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
@@ -165,11 +170,94 @@ static func start(tree: SceneTree) -> void:
 	tree.change_scene_to_file("res://presentation/play.tscn")
 
 
+## True if any slot holds a saved game.
 static func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_FILE)
+	return newest_slot() >= 0
 
 
-## Continues the saved game.
+## Continues the newest saved game.
 static func continue_saved(tree: SceneTree) -> void:
-	args = PackedStringArray(["--load"])
+	load_slot(tree, newest_slot())
+
+
+## Plays the game saved in slot i (0-based).
+static func load_slot(tree: SceneTree, i: int) -> void:
+	args = PackedStringArray(["--load=%d" % i])
 	tree.change_scene_to_file("res://presentation/play.tscn")
+
+
+static func slot_file(i: int, dir: String = SAVE_DIR) -> String:
+	return "%sslot_%d.save" % [dir, i + 1]
+
+
+static func shot_file(i: int, dir: String = SAVE_DIR) -> String:
+	return "%sslot_%d.png" % [dir, i + 1]
+
+
+## Writes a save to slot i: data ("args" and "state", as play.gd makes
+## them) plus "time" (now, unix seconds); and the screenshot shot, if given,
+## scaled down to SHOT_WIDTH.
+static func write_slot(i: int, data: Dictionary, shot: Image = null, dir: String = SAVE_DIR) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	var d := data.duplicate()
+	d["time"] = Time.get_unix_time_from_system()
+	var f := FileAccess.open(slot_file(i, dir), FileAccess.WRITE)
+	f.store_string(var_to_str(d))
+	f.close()
+	if shot != null and not shot.is_empty():
+		var img := shot.duplicate() as Image
+		img.resize(SHOT_WIDTH, maxi(1, roundi(SHOT_WIDTH * float(img.get_height()) / img.get_width())), Image.INTERPOLATE_BILINEAR)
+		img.save_png(shot_file(i, dir))
+	elif FileAccess.file_exists(shot_file(i, dir)):
+		DirAccess.remove_absolute(shot_file(i, dir))  # not the old game's picture
+
+
+## The save in slot i, or {} if the slot is empty or unreadable.
+static func read_slot(i: int, dir: String = SAVE_DIR) -> Dictionary:
+	if dir == SAVE_DIR:
+		_adopt_old_save()
+	if not FileAccess.file_exists(slot_file(i, dir)):
+		return {}
+	var d: Variant = str_to_var(FileAccess.get_file_as_string(slot_file(i, dir)))
+	return d if d is Dictionary and d.has("args") and d.has("state") else {}
+
+
+## Slot i's screenshot, or null.
+static func slot_shot(i: int, dir: String = SAVE_DIR) -> Texture2D:
+	if not FileAccess.file_exists(shot_file(i, dir)):
+		return null
+	var img := Image.load_from_file(shot_file(i, dir))
+	return ImageTexture.create_from_image(img) if img != null else null
+
+
+## The slot written last, or -1 if all are empty.
+static func newest_slot(dir: String = SAVE_DIR) -> int:
+	var best := -1
+	var best_time := -INF
+	for i in SLOTS:
+		var d := read_slot(i, dir)
+		if not d.is_empty() and float(d.get("time", 0.0)) > best_time:
+			best = i
+			best_time = float(d.get("time", 0.0))
+	return best
+
+
+## A save's write time as local "YYYY-MM-DD HH:MM".
+static func time_text(unix: float) -> String:
+	var local := int(unix) + int(Time.get_time_zone_from_system().bias) * 60
+	return Time.get_datetime_string_from_unix_time(local, true).left(16)
+
+
+## Moves the one save from before slots (SAVE_FILE) into slot 1, if slot 1
+## is free, keeping its file time as the write time.
+static func _adopt_old_save() -> void:
+	if not FileAccess.file_exists(SAVE_FILE) or FileAccess.file_exists(slot_file(0)):
+		return
+	var d: Variant = str_to_var(FileAccess.get_file_as_string(SAVE_FILE))
+	if d is Dictionary and d.has("args") and d.has("state"):
+		DirAccess.make_dir_recursive_absolute(SAVE_DIR)
+		d["time"] = float(FileAccess.get_modified_time(SAVE_FILE))
+		var f := FileAccess.open(slot_file(0), FileAccess.WRITE)
+		f.store_string(var_to_str(d))
+		f.close()
+	DirAccess.remove_absolute(SAVE_FILE)

@@ -27,6 +27,7 @@ const Daylight := preload("res://presentation/daylight.gd")
 const Launch := preload("res://presentation/launch.gd")
 const PixelButton := preload("res://presentation/ui/pixel_button.gd")
 const RoundCounters := preload("res://presentation/ui/round_counters.gd")
+const SaveSlots := preload("res://presentation/ui/save_slots.gd")
 const NightLights := preload("res://presentation/night_lights.gd")
 const Clouds := preload("res://presentation/clouds.gd")
 const Wakes := preload("res://presentation/wakes.gd")
@@ -67,6 +68,10 @@ var _clouds := Clouds.new()  # drifting with the wind
 var _lamps := NightLights.new()  # lanterns, campfires, anchor lights
 var _light := CanvasModulate.new()  # dusk and night over the board (Daylight)
 var _pause := Control.new()  # Esc: Resume, Save, Main menu (item 17)
+var _pause_col := VBoxContainer.new()  # the pause menu's buttons
+var _pause_note := Label.new()  # PAUSED, or what Save did
+var _slots := SaveSlots.new()  # Save: pick one of five slots (section 39, B4)
+var _shot: Image  # the game as it was when the pause menu opened, for a save
 var _args := PackedStringArray()  # the setup arguments this game was made from, for Save
 var _cards := CardsHud.new()  # the players' hands, bottom of the screen
 var _log := _hidden_label()  # the event log: hidden unless --debug (context section 36)
@@ -102,8 +107,11 @@ func _ready() -> void:
 		args = Launch.args
 		Launch.args = PackedStringArray()
 	var saved := {}
-	if args.has("--load") and Launch.has_save():  # Continue: the saved game's setup, then its state
-		saved = str_to_var(FileAccess.get_file_as_string(Launch.SAVE_FILE))
+	for arg in args:  # Continue (--load: the newest) or Load (--load=SLOT): its setup, then its state
+		if arg == "--load" or arg.begins_with("--load="):
+			var slot := Launch.newest_slot() if arg == "--load" else int(arg.trim_prefix("--load="))
+			saved = Launch.read_slot(slot) if slot >= 0 else {}
+	if not saved.is_empty():
 		args = saved.args
 	_args = args
 	var players := 4
@@ -268,7 +276,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _game == null or _from.is_empty():
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		_pause.visible = not _pause.visible
+		if _slots.visible:
+			_slots.hide()
+			_pause_col.show()
+		elif not _pause.visible:
+			_shot = get_viewport().get_texture().get_image()  # the last frame, without the menu
+			_pause_note.text = "PAUSED"
+			_pause.show()
+		else:
+			_pause.hide()
 		return
 	if _pause.visible:
 		return
@@ -621,7 +637,7 @@ func _build_pause(layer: CanvasLayer) -> void:
 	dim.color = Color(0.05, 0.07, 0.12, 0.6)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_pause.add_child(dim)
-	var col := VBoxContainer.new()
+	var col := _pause_col
 	col.set_anchors_preset(Control.PRESET_CENTER)
 	col.offset_left = -110
 	col.offset_right = 110
@@ -629,12 +645,12 @@ func _build_pause(layer: CanvasLayer) -> void:
 	col.offset_bottom = 110
 	col.add_theme_constant_override("separation", 18)
 	_pause.add_child(col)
-	var note := Label.new()
+	var note := _pause_note
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	note.text = "PAUSED"
 	note.add_theme_font_size_override("font_size", 26)
 	col.add_child(note)
-	for b: Array in [["Resume", Color("8fcf5a"), func() -> void: _pause.visible = false], ["Save", Color("4fb8c9"), func() -> void: note.text = "SAVED" if _save_game() else "can't save yet"], ["Main menu", Color("e8634f"), func() -> void: get_tree().change_scene_to_file("res://presentation/home.tscn")]]:
+	for b: Array in [["Resume", Color("8fcf5a"), func() -> void: _pause.visible = false], ["Save", Color("4fb8c9"), _open_slots], ["Main menu", Color("e8634f"), func() -> void: get_tree().change_scene_to_file("res://presentation/home.tscn")]]:
 		var btn := PixelButton.new()
 		btn.text = b[0]
 		btn.face = b[1]
@@ -642,16 +658,29 @@ func _build_pause(layer: CanvasLayer) -> void:
 		btn.pressed.connect(b[2])
 		col.add_child(btn)
 	layer.add_child(_pause)
+	_pause.add_child(_slots)
+	_slots.hide()
+	_slots.picked.connect(func(slot: int) -> void:
+		_save_game(slot)
+		_pause_note.text = "SAVED TO SLOT %d" % (slot + 1)
+		_slots.hide()
+		_pause_col.show())
+	_slots.closed.connect(_pause_col.show)
 
 
-## Writes the game to Launch.SAVE_FILE (setup arguments plus the state).
-## False if there is nothing to save yet.
-func _save_game() -> bool:
+## Save in the pause menu: the slots, unless a boat is moving.
+func _open_slots() -> void:
 	if _game == null or _t < 1.0:
-		return false
-	var f := FileAccess.open(Launch.SAVE_FILE, FileAccess.WRITE)
-	f.store_string(var_to_str({"args": _args, "state": _game.save_state()}))
-	return true
+		_pause_note.text = "can't save yet"
+		return
+	_pause_col.hide()
+	_slots.open(true)
+
+
+## Writes the game to save slot `slot`: the setup arguments, the state and
+## the screenshot taken as the pause menu opened.
+func _save_game(slot: int) -> void:
+	Launch.write_slot(slot, {"args": _args, "state": _game.save_state()}, _shot)
 
 
 static func _hidden_label() -> Label:

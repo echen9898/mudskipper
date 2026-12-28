@@ -122,3 +122,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path .` and click around (Setup game, Back, Start game, Esc, Main menu, Start game).
 - **Calls made alone:** an autoload for the quit join (the only node that outlives every scene); the solver's stop flag is shared (`Solver.stop`, core/, not touched), so a game started while a left game's build is still stopping waits (on screen, "the bots are planning") until it has; a per-build stop flag in the solver would remove that wait.
 - **Judge:** whether anything still feels slow; not checked by eye: that Quit minimizes the window cleanly in full screen.
+
+## Second run (section 39), B4: five save slots, Load, Continue = newest
+- **What:** saves go in five slots, `user://saves/slot_N.save` (setup arguments, game state, write time) plus `slot_N.png` (a 320 px screenshot). Pause menu > Save opens the slot list (screenshot, local write time, round, or "empty"); a click writes that slot and the menu says "SAVED TO SLOT n". The home page has **Load** (the same list; only filled slots respond) next to **Continue**, which loads the newest save. `presentation/ui/save_slots.gd` (the list), slot logic in `presentation/launch.gd` (tested: newest slot for Continue, read-back, screenshot kept, overwrite). Play takes `--load=SLOT` (0-based; `--load` alone = newest).
+- **See it:** `godot --path .` then Start game, Esc, Save, pick a slot; Main menu; Load.
+- **Calls made alone:** the screenshot is the frame just before the pause menu opened (so the menu isn't in it; it does include the HUD); a filled slot is overwritten without asking; your old single save (`user://save.json`) moved into slot 1 (its file time as the write time, no screenshot); Esc in the slot list goes back to the pause menu.
+- **Judge:** the list's look; whether overwriting should ask first; whether the picture should leave the HUD out.
