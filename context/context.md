@@ -1417,3 +1417,11 @@ Still open from section 37: how to shorten the race (Claude recommends shortenin
 **Fine for now:** wakes; campsite looks (apart from occlusion).
 
 **Decided (Eric, session 24), race length:** keep the long circuit_1 course (about 113 rounds to the first finish). Boats sail and camp more on it, and a longer race leaves room for strategy and for refilling wind cards and spinnakers. Target a **ratio** instead: camp on **about a third of nights** (30 to 40%; the probe gave 26%: 1.9 camps against 5.4 nights at sea). **Raise the card caps:** compare wind cards / spinnakers 5/2 (today), 7/3 and 9/4, 50 games each, and pick by the camp ratio and the spread of wins by seat.
+
+**More notes (Eric, session 24):**
+- **Camera:** let the camera go a bit past the map edges, so the cards HUD at the bottom can drop fully off the map instead of covering it.
+- **Menus:** slight delays and pauses when buttons are pressed; make them respond at once.
+- **Tents:** the little flags on tents are hidden by the beach when the tent is in the foreground (occlusion again).
+- **Sizes:** Sailors' Luck icons bigger; Sailors' Luck and buoys slightly bigger overall, so they stand out more.
+- **Grid toggle:** a key to show every grid tile.
+- **Top-left text:** drop the game setup lines; keep only the round number and how many rounds until day or night. Style it as pixel-art counters and a pixel font, and make it bigger.
