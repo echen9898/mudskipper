@@ -526,6 +526,7 @@ func _show() -> void:
 		_hand_off(who)
 	_update_preview()
 	_clouds.set_wind(g.wind)
+	_view.set_wind(g.wind)
 	var tint := Daylight.tint(g.cfg, g.round_no)
 	_lights_ashore.set_dark(clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0))
 	_lamps.set_dark(clampf((1.0 - _light.color.v) / (1.0 - Daylight.NIGHT.v), 0.0, 1.0))

@@ -5,14 +5,20 @@ deterministic) and draws these layers on it; map.json keeps the land so the
 game can check the two agree.
 
 Writes maps/<name>/ for configs/maps/<name>.json:
-	land.png	land, rocks and trees, RGBA; alpha marks land
+	land.png	land and rocks, RGBA; alpha marks land
 	depth.png	per land pixel, the board row a boat must be south of to be
 		drawn in front of it: (row + margin) * 1000 as R * 256 + G
+	tree_depth.png	the same with the trees in (for x-raying what they hide)
+	trees.png	every tree sprite (species, size and shade) in a grid of
+		cells; the trees themselves are drawn by the game as sprites
+		(context section 39, I), listed in map.json
 	water.png	per pixel of the water plane: R metres out from the coast
 		* 10, G island shadow, B beach weight
 	map.json	seed, sizes, camera, the board's land, the lighthouses
-		(style, lamp and foot in world px, for the night light) and the
-		coves (blocks, and the cell and pivot of cove_rocks.png)
+		(style, lamp and foot in world px, for the night light), the
+		coves (blocks, and the cell and pivot of cove_rocks.png) and the
+		trees (per tree its foot in world px, its cell in trees.png and
+		the row it sorts at; with the cell size, pivot and columns)
 	cove_rocks.png	per cove, a pile of shore rocks the game shows where
 		the voyage leaves the cove empty (only for maps with coves)
 	map_config.json	a copy of the config it was baked from
@@ -70,6 +76,7 @@ BEACH_ROCKS = 0.2	# chance per field point on the waterline of open beach
 COVE_ROCKS = 10	# boulders per cove, at most
 COVE_CELL = (96, 80)	# px of one cove's sprite in cove_rocks.png
 COVE_PIVOT = (48, 44)	# where the cove block's centre falls in it
+TREE_COLUMNS = 8	# cells per row of trees.png
 
 
 def beach_weight(f: "lab.Field", sand: list[list[int]], x0: float, y1: float) -> np.ndarray | None:
@@ -276,6 +283,42 @@ def cove_rocks(dep: np.ndarray, f: "lab.Field", hgt: np.ndarray, coves: list[lis
 	return sheet
 
 
+def tree_atlas(sprites: dict[str, list[np.ndarray]]) -> tuple[np.ndarray, dict[str, int], tuple[int, int], tuple[int, int]]:
+	'''Every tree sprite in one image for the game (context section 39, I),
+	cropped to the box all of them fit in, TREE_COLUMNS cells a row.
+
+	Returns:
+		(the image RGBA, each species' first cell, the cell size and the
+		pivot, where a tree's foot falls in its cell)
+	'''
+	flat = [s for kind in sprites for s in sprites[kind]]
+	used = np.any(np.stack([s[..., 3] > 0 for s in flat]), axis=0)
+	rows, cols = np.nonzero(np.any(used, axis=1))[0], np.nonzero(np.any(used, axis=0))[0]
+	top, bottom, left, right = rows[0], rows[-1] + 1, cols[0], cols[-1] + 1
+	cw, ch = int(right - left), int(bottom - top)
+	sheet = np.zeros((ch * -(-len(flat) // TREE_COLUMNS), cw * TREE_COLUMNS, 4), np.uint8)
+	for k, s in enumerate(flat):
+		r, c = divmod(k, TREE_COLUMNS)
+		sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = s[top:bottom, left:right]
+	first, n = dict(), 0
+	for kind in sprites:
+		first[kind], n = n, n + len(sprites[kind])
+	return sheet, first, (cw, ch), (int(lab.TREE_PIVOT[0] - left), int(lab.TREE_PIVOT[1] - top))
+
+
+def depth_rows(dep: np.ndarray, cam, y1: float) -> np.ndarray:
+	'''Camera depths as the ground row with the same depth (depth = -y cos e
+	for ground points), in board corner rows (block b spans rows b..b+1).'''
+	return y1 - (-dep / np.cos(cam.elev)) / lab.BLOCK_M
+
+
+def save_depth(path: Path, row: np.ndarray, alpha: np.ndarray) -> None:
+	'''Writes a depth image: (row + MARGIN) * 1000 as R * 256 + G where alpha
+	is set, 0 elsewhere.'''
+	v = np.where(alpha > 0, np.clip(np.round((row + MARGIN) * 1000), 0, 65535), 0).astype(np.uint32)
+	Image.fromarray(np.dstack([v >> 8, v & 255, np.zeros_like(v)]).astype(np.uint8), "RGB").save(path)
+
+
 def input_files(name: str) -> list[Path]:
 	'''Every file a map's bake depends on, besides the land itself.'''
 	art = [p for p in (ROOT / "art").rglob("*") if p.is_file() and not p.name.startswith(".") and not {"__pycache__", "out", "boat"} & set(p.relative_to(ROOT / "art").parts)]
@@ -347,8 +390,11 @@ def bake(name: str) -> Path:
 	land = np.array(colour(m, t, pal.lut))	# (height, width, 4)
 	rgb, alpha = land[..., :3].copy(), land[..., 3].copy()
 	dep = np.where(alpha > 0, dep, -1e9)
-	# trees, far to near, as in the lab
+	# trees, far to near, as in the lab; the game draws them as sprites
+	# (context section 39, I), so here they go into a list, and into a
+	# second depth map only for x-raying what they hide
 	sprites = lab.tree_sprites(cam)
+	atlas, first, cell, pivot = tree_atlas(sprites)
 	rng = np.random.default_rng(seed)
 	spots = list()
 	for j in range(0, hgt.shape[0], 2):
@@ -358,26 +404,28 @@ def bake(name: str) -> Path:
 				spots.append((np.array([f.x[j, i] + rng.uniform(-0.4, 0.4), f.y[j, i] + rng.uniform(-0.4, 0.4), hgt[j, i]]), kind))
 	spots.sort(key=lambda s: -s[0][1])
 	towers = bake_lighthouses(rgb, dep, alpha, f, hgt, parts, cam, w, h, x0, y1, seed)
+	off = np.array(BLOCK_PX) * MARGIN
+	trees, tree_dep, tree_alpha, scratch = list(), dep.copy(), alpha.copy(), np.zeros_like(rgb)
 	for p, kind in spots:
 		x, up, d = cam.project(p)
 		options = sprites[kind]
 		pick = int(rng.integers(0, len(options)))	# drawn even for a cleared tree, so the others keep their looks
 		if any(cleared(p[0] - t["plane"][0], p[1] - t["plane"][1]) for t in towers):
 			continue
-		lab.paste(rgb, dep, options[pick], (round(x * cam.ppm), round(size[1] - up * cam.ppm)), lab.TREE_PIVOT, d, alpha)
+		at = (round(x * cam.ppm), round(size[1] - up * cam.ppm))
+		lab.paste(scratch, tree_dep, options[pick], at, lab.TREE_PIVOT, d, tree_alpha)
+		trees += [int(at[0] - off[0]), int(at[1] - off[1]), first[kind] + pick, round(float(depth_rows(np.array(d), cam, y1)), 3)]
 	Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA").save(out / "land.png")
+	Image.fromarray(atlas, "RGBA").save(out / "trees.png")
 	sheet = cove_rocks(dep, f, hgt, coves, cam, x0, y1, seed)
 	if sheet is not None:
 		Image.fromarray(sheet, "RGBA").save(out / "cove_rocks.png")
-	# depth: the ground row with the same camera depth (depth = -y cos e for
-	# ground points), in board corner rows (block b spans rows b..b+1)
-	row = y1 - (-dep / np.cos(cam.elev)) / lab.BLOCK_M
-	v = np.where(alpha > 0, np.clip(np.round((row + MARGIN) * 1000), 0, 65535), 0).astype(np.uint32)
-	Image.fromarray(np.dstack([v >> 8, v & 255, np.zeros_like(v)]).astype(np.uint8), "RGB").save(out / "depth.png")
+	save_depth(out / "depth.png", depth_rows(dep, cam, y1), alpha)
+	save_depth(out / "tree_depth.png", depth_rows(tree_dep, cam, y1), tree_alpha)
 	d, shade, beach = lab.water_data(f, hgt, cam, cam.light_dir, size, force)
 	water = np.dstack([np.clip(d * 10, 0, 255), shade * 255, np.clip(beach, 0, 1) * 255]).astype(np.uint8)
 	Image.fromarray(water, "RGB").save(out / "water.png")
-	meta = {"seed": seed, "width": w, "height": h, "margin": MARGIN, "block_px": BLOCK_PX, "ppm": cam.ppm, "elevation_deg": cam.elevation_deg, "light": LIGHT, "palette": PALETTE, "land": board["land"], "beach": beach_blocks(f, parts, x0, y1, w, h), "lighthouses": [{k: t[k] for k in ("style", "lamp", "foot")} for t in towers], "coves": coves, "cove_cell": COVE_CELL, "cove_pivot": COVE_PIVOT, "inputs": input_hash(name)}
+	meta = {"seed": seed, "width": w, "height": h, "margin": MARGIN, "block_px": BLOCK_PX, "ppm": cam.ppm, "elevation_deg": cam.elevation_deg, "light": LIGHT, "palette": PALETTE, "land": board["land"], "beach": beach_blocks(f, parts, x0, y1, w, h), "lighthouses": [{k: t[k] for k in ("style", "lamp", "foot")} for t in towers], "coves": coves, "cove_cell": COVE_CELL, "cove_pivot": COVE_PIVOT, "trees": trees, "tree_cell": cell, "tree_pivot": pivot, "tree_columns": TREE_COLUMNS, "inputs": input_hash(name)}
 	(out / "map.json").write_text(json.dumps(meta))
 	(out / "board.json").unlink()
 	shutil.copy(ROOT / "configs" / "maps" / f"{name}.json", out / "map_config.json")

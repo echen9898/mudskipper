@@ -8,6 +8,9 @@ extends Node2D
 
 const WATER_SHADER := preload("res://presentation/water.gdshader")
 const OCCLUDE_SHADER := preload("res://presentation/occlude.gdshader")
+const TREES_SHADER := preload("res://presentation/trees.gdshader")
+const DIRS: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]  # as Rules.DIRS
+const WIND_EASE := 0.4  # per second: how fast the trees turn to a new wind
 
 var margin := 0
 ## the baked lighthouses (tools/bake_map.py): per one, "style" 0..4 and
@@ -21,6 +24,10 @@ var _cove_pivot := Vector2.ZERO
 var overlay := Node2D.new()  # draw the grid here: between water and land
 var _block := Vector2.ZERO
 var _depth: Texture2D
+var _tree_depth: Texture2D  # depth with the trees in, for x-rays (null: none)
+var _trees := ShaderMaterial.new()  # shared by every tree
+var _wind := Vector2.ZERO
+var _wind_goal := Vector2.ZERO
 var _beach := PackedByteArray()  # per block, 1 where the art drew the coast as beach
 var _width := 0
 
@@ -50,6 +57,7 @@ func load_map(dir: String, board: RefCounted, block: Vector2) -> String:
 	margin = int(meta.margin)
 	_block = block
 	_depth = load(dir + "/depth.png")
+	_tree_depth = load(dir + "/tree_depth.png") if ResourceLoader.exists(dir + "/tree_depth.png") else null
 	_beach = PackedByteArray(meta.get("beach", []))
 	lighthouses = meta.get("lighthouses", [])
 	var coves: Array = meta.get("coves", [])
@@ -73,7 +81,66 @@ func load_map(dir: String, board: RefCounted, block: Vector2) -> String:
 	add_child(water)
 	add_child(overlay)
 	add_child(land)
+	if meta.has("trees"):
+		_add_trees(load(dir + "/trees.png"), meta)
 	return ""
+
+
+## The trees as sprites over the land (context section 39, I): one
+## MultiMeshInstance2D per tenth of a row, at the z_index a boat in that row
+## has, so boats, tents and trees sort by row; within one, far to near.
+func _add_trees(atlas: Texture2D, meta: Dictionary) -> void:
+	var cell := Vector2(meta.tree_cell[0], meta.tree_cell[1])
+	var pivot := Vector2(meta.tree_pivot[0], meta.tree_pivot[1])
+	_trees.shader = TREES_SHADER
+	_trees.set_shader_parameter("depth_tex", _depth)
+	_trees.set_shader_parameter("origin", margin * _block)
+	_trees.set_shader_parameter("cell", cell)
+	_trees.set_shader_parameter("pivot", pivot)
+	_trees.set_shader_parameter("columns", float(meta.tree_columns))
+	# a quad with the foot at its origin (built by hand: QuadMesh is y-up)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector2Array([-pivot, Vector2(cell.x, 0.0) - pivot, cell - pivot, Vector2(0.0, cell.y) - pivot])
+	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var quad := ArrayMesh.new()
+	quad.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var t: Array = meta.trees
+	var buckets := {}  # z_index: tree indices, far to near
+	for k in range(0, t.size(), 4):
+		buckets.get_or_add(maxi(1, int((float(t[k + 3]) - 0.5) * 10.0)), []).append(k)
+	for z: int in buckets:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_2D
+		mm.use_custom_data = true
+		mm.mesh = quad
+		mm.instance_count = buckets[z].size()
+		for n in buckets[z].size():
+			var k: int = buckets[z][n]
+			var foot := Vector2(t[k], t[k + 1])
+			mm.set_instance_transform_2d(n, Transform2D(0.0, foot))
+			mm.set_instance_custom_data(n, Color(foot.x, foot.y, float(t[k + 2]), float(t[k + 3]) + margin))
+		var node := MultiMeshInstance2D.new()
+		node.multimesh = mm
+		node.texture = atlas
+		node.material = _trees
+		node.z_index = z
+		node.position = margin * _block  # the overlay's origin: world px
+		add_child(node)
+
+
+## The wind, from source w (0 = N): the trees ease round to lean away from
+## it. Before the first call they stand still.
+func set_wind(w: int) -> void:
+	var d := -Vector2(DIRS[w % 8])
+	_wind_goal = Vector2(d.x, d.y * _block.y / _block.x).normalized()
+
+
+func _process(delta: float) -> void:
+	if _wind != _wind_goal:
+		_wind = _wind.move_toward(_wind_goal, delta * WIND_EASE)
+		_trees.set_shader_parameter("wind", _wind)
 
 
 ## True if the baked art drew block b's coast as beach (context section 33).
@@ -108,7 +175,8 @@ func cove_rocks(b: Vector2i) -> Sprite2D:
 func occluder(at: Vector2, board_y: float, behind := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = OCCLUDE_SHADER
-	m.set_shader_parameter("depth_tex", _depth)
+	# x-rays see through the trees too (they are sprites, not in depth.png)
+	m.set_shader_parameter("depth_tex", _tree_depth if behind and _tree_depth != null else _depth)
 	m.set_shader_parameter("behind", behind)
 	move_occluder(m, at, board_y)
 	return m

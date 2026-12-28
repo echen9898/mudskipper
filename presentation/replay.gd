@@ -207,6 +207,7 @@ func _show() -> void:
 		_view.scale = Vector2(z, z)
 		_view.position = ((view - board_px * z) / 2 + Vector2(0, 40)).floor()
 	_wind.queue_redraw()
+	_view.set_wind(now.wind)
 	_update_preview()
 	_view.started = now.boats.all(func(b: Dictionary) -> bool: return b.leg > 0)
 	_light.color = Daylight.tint(_rules, _steps[_shown].round)

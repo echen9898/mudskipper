@@ -16,6 +16,7 @@ const GRID_REACH := 6.0  # blocks from grid_at at which the grid has faded out
 const GRID_ALPHA := 0.16
 const RADIUS := 5  # corner radius of grid and preview boxes, px
 const BEACH_NUDGE := 0.9  # blocks a boat on a beach slot is drawn towards the sand
+const GHOST_Z := 990  # tent x-rays: over the trees and boats, under the labels
 const BEACH_LIFT := 2.0  # rows the land occluder is lowered for a boat on a slot
 const CAMP_HAUL := 0.4  # blocks a camped boat is pulled up a natural beach (narrower than the start beach)
 const HAUL_TIME := 0.6  # seconds to pull a camped boat up a beach, or push it off
@@ -178,7 +179,7 @@ func _add_tents() -> void:
 		# a site behind a headland or trees still shows where it is
 		var ghost := Node2D.new()
 		ghost.position = n.position
-		ghost.z_index = n.z_index
+		ghost.z_index = GHOST_Z  # over the trees, which are sprites now
 		ghost.material = _baked.occluder(n.position, b.y, true)
 		ghost.draw.connect(func() -> void: draw_tent_ghost(ghost, Vector2.ZERO, closed_sites.has(k)))
 		add_child(ghost)
@@ -594,6 +595,11 @@ func _draw_ring() -> void:
 			var a := TAU * n / 40.0
 			pts.append(Vector2(cos(a), sin(a) * BLOCK.y / BLOCK.x) * r)
 		_ring.draw_polyline(pts, Color(ring_colour, [0.25 + 0.35 * breath, 0.12 * breath][k]), [3.0, 2.0][k], true)
+
+
+## The wind, from source w (0 = N): the trees sway away from it.
+func set_wind(w: int) -> void:
+	_baked.set_wind(w)
 
 
 ## Redraws the course, grid and preview (after changing them).

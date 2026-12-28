@@ -172,6 +172,7 @@ func _build_close() -> void:
 	if why.is_empty():
 		_baked = baked
 		_world.add_child(baked)
+		baked.set_wind(_wind)
 		baked.overlay.draw.connect(_draw_grid.bind(baked.overlay))
 	else:
 		print(why, "; drawing slab tiles")
