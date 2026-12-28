@@ -1439,7 +1439,7 @@ Eric: once the card-cap rollouts finish, build everything in section 38 without 
 - **A. Balance:** pick the card caps from the 5/2, 7/3, 9/4 rollouts (camp on about a third of nights, seat spread); if no cap reaches the ratio, try `camp_max` 4 or the anchor bonus next. Write the table in section 37.
 - **B. HUD and menus:** top-left text cut to the round number and rounds until day/night, in pixel-art counters and a pixel font, bigger; the pause menu dims the cards HUD; menu buttons respond at once; five save slots (write time plus screenshot), Load on the home page, Continue loads the latest save; the camera can go a bit past the map edges so the cards HUD drops off the map; a grid toggle key.
 - **C. Icons and sizes:** spinnaker icon as a sail, stacked by count; wind card as a puff of wind; Sailors' Luck icons and buoys bigger; one wind rose for chart and map, a bit bigger.
-- **D. Occlusion:** buoys hide boats behind them; tent flags drawn over the beach in front.
+- **D. Occlusion and wind shadows:** buoys hide boats behind them; tent flags drawn over the beach in front. Blanketed (wind-shadow) squares look like shadows, so the boats seem to float: draw them as an outline with diagonal hatching inside instead of a solid grey (Eric).
 - **E. Bot start-up:** cut the 96 s night solver build on circuit_1 (profile first).
 - **F. Clouds:** flat bases, more circles, puffier and filled in.
 - **G. Lighthouses:** on grass, not cliffs, sited less cartoonishly; at night, a sweeping beam or a realistic glow or pulse.
