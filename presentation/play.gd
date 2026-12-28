@@ -17,8 +17,8 @@ extends Node2D
 ## bot seed; default random), and --aim=DX,DY (fix the mouse at this offset
 ## from the boat to move, in blocks, for frame checks), --chart (open on the
 ## chart), --debug (show the setup line and the scrolling event log, bottom
-## left), --round=N
-## (start at round N, for frame checks of dusk and night).
+## left), --round=N (start at round N, for frame checks of dusk and night),
+## --paused (open on the pause menu, for frame checks).
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
@@ -174,6 +174,7 @@ func _ready() -> void:
 	chart_layer.add_child(_chart)
 	_chart.board = _board
 	_chart.visible = "--chart" in args
+	_pause.visible = "--paused" in args
 	for i in players:
 		_view.add_boat()
 		_from.append(_game.players[i].pos)
@@ -669,7 +670,10 @@ func _build_hud() -> void:
 	_counters.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_counters.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_counters)
-	_build_pause(layer)
+	var top := CanvasLayer.new()
+	top.layer = 3  # over the cards, counters and wind rose, so the pause dims them too
+	add_child(top)
+	_build_pause(top)
 	_cards.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_cards)

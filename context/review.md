@@ -109,3 +109,8 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --round=7` (dusk; `--round=9` for night).
 - **Calls made alone:** the setup line (setup, map, voyage, rules, game number) moved into the `--debug` log, so the game number is still there for bug reports. The turn prompt ("P1 to sail ... [S] spinnaker ... [+/-] wind cards", camp prompts, "the bots are planning...") is still needed to learn the keys, so it moved to one centred line just over the cards HUD instead of being dropped; the wind name stays in it.
 - **Judge:** the font and panel look and size; whether the prompt line over the cards should go too (e.g. into a help key).
+
+## Second run (section 39), B2: the pause menu dims the cards HUD
+- **What:** the pause menu now sits on its own canvas layer above the HUD, so its dim covers the cards, the round counters, the prompt line and the wind rose. New frame-check flag `--paused` (opens on the pause menu).
+- **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --paused` (or Esc in play).
+- **Judge:** the dim strength (unchanged, 60%).
