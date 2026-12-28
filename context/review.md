@@ -170,3 +170,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/replay.tscn -- --game=3` and watch a boat round mark A from the north.
 - **Calls made alone:** the arrow and the letter count as part of the buoy, so they hide a boat behind too; the P1..P4 labels stay over everything.
 - **Judge:** whether the arrow should stay over boats behind (it's tall, so it covers more of a boat behind than the can does).
+
+## Second run (section 39), D2: tent pennants over the beach behind them
+- **What:** the campsite tents are now their own nodes too (like D1's buoys), each with the land occluder at its own row, so only land in front of a tent hides it. The beach behind a tent in the water no longer covers its pole and red pennant. They sort half a row under the boats of the same row, so a camped boat (drawn nudged up its beach) still stands over its own tent, and a boat a row behind is hidden by a tent in front. The tent's soft shadow is drawn as an oval of points (the occluder reads drawn points, not a draw transform).
+- **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1` and look at the tents on the big west island's south shore.
+- **Calls made alone:** the whole tent icon is sorted, not just the pennant (one rule for every standing marker).
+- **Judge:** nothing new beyond the pennants now showing.

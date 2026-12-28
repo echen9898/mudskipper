@@ -100,6 +100,9 @@ var _ring := Node2D.new()  # the whose-turn ring: over the land, under the boat
 ## the mark buoys, each its own node sorted by row with the boats and hidden
 ## by land in front, so a buoy hides a boat behind it (section 39, D1)
 var _buoys: Array[Node2D] = []
+## the campsite tents, likewise, so beach behind a tent doesn't cover its
+## pennant (section 39, D2)
+var _tents: Array[Node2D] = []
 var _masks := {}  # cache: [size, fill, width] -> rounded-box mask texture
 var _pulse := 0.0  # seconds since the runway pulse last left the boat
 var _clock := 0.0  # seconds since start, for the ring
@@ -128,7 +131,22 @@ func load_board(board: RefCounted, pack: RefCounted, map_name: String) -> String
 	_ring.draw.connect(_draw_ring)
 	add_child(_ring)
 	_add_buoys()
+	_add_tents()
 	return ""
+
+
+## One node per campsite tent, sorted half a row under the boats of its row:
+## a camped boat, drawn nudged up its beach, still stands over its own tent.
+func _add_tents() -> void:
+	for k in _board.campsites.size():
+		var b: Vector2i = _board.campsites[k].pos
+		var n := Node2D.new()
+		n.position = (Vector2(b) + Vector2(0.5, 0.5)) * BLOCK
+		n.z_index = int(b.y * 10) - 5
+		n.material = _baked.occluder(n.position, b.y)
+		n.draw.connect(func() -> void: draw_tent(n, Vector2.ZERO, closed_sites.has(k)))
+		add_child(n)
+		_tents.append(n)
 
 
 ## One node per mark buoy, added before the boats so a boat in the same row
@@ -545,7 +563,7 @@ func _draw_ring() -> void:
 ## Redraws the course, grid and preview (after changing them).
 func redraw() -> void:
 	_baked.overlay.queue_redraw()
-	for n in _buoys:
+	for n in _buoys + _tents:
 		n.queue_redraw()
 
 
@@ -556,9 +574,10 @@ static func draw_tent(ci: CanvasItem, c: Vector2, closed: bool) -> void:
 	var lit := Color(0.62, 0.62, 0.62) if closed else CAMP
 	var shade := lit.darkened(0.3)
 	var ink := Color("1d1a26")
-	ci.draw_set_transform(c + Vector2(0, 6), 0.0, Vector2(1.0, 0.35))
-	ci.draw_circle(Vector2.ZERO, 9, Color(0, 0, 0, 0.3))
-	ci.draw_set_transform(Vector2.ZERO)
+	var oval := PackedVector2Array()  # points, not a draw transform: the land occluder reads them
+	for n in 16:
+		oval.append(c + Vector2(0, 6) + Vector2(cos(TAU * n / 16.0), sin(TAU * n / 16.0) * 0.35) * 9.0)
+	ci.draw_colored_polygon(oval, Color(0, 0, 0, 0.3))
 	var top := c + Vector2(0, -7)
 	var l := c + Vector2(-8, 5)
 	var r := c + Vector2(8, 5)
@@ -619,10 +638,6 @@ func _draw_overlay() -> void:
 			_finish_flag(o, centre.round())  # ponytail: a finish area (old voyages) keeps the flag
 	# the line ends beside a start or finish square stay closed but aren't
 	# drawn: the approach tiles show the way in (context section 31)
-	for k in _board.campsites.size():
-		var s: RefCounted = _board.campsites[k]
-		var c := (Vector2(s.pos) + Vector2(0.5, 0.5)) * BLOCK
-		draw_tent(o, c, closed_sites.has(k))
 	for a: Vector2i in _board.anchors:
 		draw_luck(o, (Vector2(a) + Vector2(0.5, 0.5)) * BLOCK)
 	var lit: Array = moves[hovered] if hovered >= 0 else []
