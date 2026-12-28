@@ -23,6 +23,7 @@ extends Node2D
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
+const WindRose := preload("res://presentation/ui/wind_rose.gd")
 const CardsHud := preload("res://presentation/cards_hud.gd")
 const Daylight := preload("res://presentation/daylight.gd")
 const Launch := preload("res://presentation/launch.gd")
@@ -742,4 +743,4 @@ func _build_hud() -> void:
 	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_cards)
 	layer.add_child(_wind)
-	_wind.draw.connect(func() -> void: if _game != null: BoardView.draw_wind(_wind, Vector2(get_viewport_rect().size.x - 46, 52), (_game.wind + _spend) % 8, Rules.DIRS))
+	_wind.draw.connect(func() -> void: if _game != null: WindRose.draw(_wind, Vector2(get_viewport_rect().size.x - WindRose.RADIUS - 10, WindRose.TOP + 8), (_game.wind + _spend) % 8))

@@ -12,6 +12,7 @@ extends Node2D
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
+const WindRose := preload("res://presentation/ui/wind_rose.gd")
 const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
 const Bot := preload("res://core/bot.gd")
@@ -253,7 +254,7 @@ func _build_hud() -> void:
 func _draw_wind() -> void:
 	if _steps.is_empty():
 		return
-	BoardView.draw_wind(_wind, Vector2(get_viewport_rect().size.x - 46, 52), _steps[_shown].wind, Rules.DIRS)
+	WindRose.draw(_wind, Vector2(get_viewport_rect().size.x - WindRose.RADIUS - 10, WindRose.TOP + 8), _steps[_shown].wind)
 
 
 ## The boat to move next and where it is, for the grid and move preview.

@@ -514,44 +514,6 @@ func redraw() -> void:
 	_baked.overlay.queue_redraw()
 
 
-## A wind arrow centred at `at`, flying from where wind w blows from.
-static func draw_wind(ci: CanvasItem, at: Vector2, w: int, dirs: Array[Vector2i]) -> void:
-	var to := -Vector2(dirs[w]).normalized()  # the wind blows away from its source
-	var ink := Color("1d1a26")
-	var paper := Color("efe3c2")
-	var red := Color("c0463a")
-	# a compass rose (context section 36, item 9): parchment disc, a double
-	# ring with ticks, an 8-point star, a north marker; the wind arrow on top
-	ci.draw_circle(at, 30, Color(0, 0, 0, 0.35))
-	ci.draw_circle(at, 27, paper)
-	ci.draw_arc(at, 26, 0, TAU, 40, ink, 1.5)
-	ci.draw_arc(at, 22, 0, TAU, 40, ink, 1.0)
-	for k in 32:
-		var d := Vector2.from_angle(k * TAU / 32.0)
-		ci.draw_line(at + d * (22 if k % 4 else 19), at + d * 26, ink, 1.0)
-	for k in 8:
-		var d := Vector2.from_angle(-PI / 2 + k * TAU / 8.0)
-		var long := 18.0 if k % 2 == 0 else 11.0
-		var side := d.orthogonal() * (4.0 if k % 2 == 0 else 3.0)
-		var tip := at + d * long
-		ci.draw_colored_polygon(PackedVector2Array([at, tip, at + side]), ink if k % 2 == 0 else Color(ink, 0.55))
-		ci.draw_colored_polygon(PackedVector2Array([at, tip, at - side]), paper.darkened(0.25))
-	# north: a small red fleur (three petals) beyond the ring
-	var n := at + Vector2(0, -33)
-	ci.draw_colored_polygon(PackedVector2Array([n + Vector2(0, -6), n + Vector2(2, 0), n + Vector2(-2, 0)]), red)
-	ci.draw_circle(n + Vector2(-3, -1), 2, red)
-	ci.draw_circle(n + Vector2(3, -1), 2, red)
-	ci.draw_rect(Rect2(n + Vector2(-3, 1), Vector2(6, 1.5)), red)
-	# the wind: a bold arrow across the rose, blowing from its source
-	var arrow := Color("2f6fb0")
-	ci.draw_line(at - to * 20, at + to * 12, Color.WHITE, 5.0)
-	ci.draw_line(at - to * 20, at + to * 12, arrow, 3.0)
-	var head := PackedVector2Array([at + to * 22, at + to * 10 + to.orthogonal() * 8, at + to * 10 - to.orthogonal() * 8])
-	ci.draw_colored_polygon(head, arrow)
-	ci.draw_polyline(head + PackedVector2Array([head[0]]), Color.WHITE, 1.5)
-	ci.draw_circle(at, 2.5, red)
-
-
 ## A campsite icon centred at c (context section 36, item 10): an A-frame
 ## tent, two-tone canvas, dark door, a pennant on the pole, over a soft
 ## shadow; grey when closed to the boat to move.

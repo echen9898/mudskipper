@@ -9,6 +9,7 @@ extends Node2D
 
 const Rules := preload("res://core/rules.gd")
 const Route := preload("res://core/route.gd")
+const WindRose := preload("res://presentation/ui/wind_rose.gd")
 
 const MARGIN := 24.0  # px of paper round the board
 ## water by art cells from the nearest land, shore to open sea: pale and
@@ -134,7 +135,12 @@ func _draw() -> void:
 	if look.size != Vector2.ZERO:
 		draw_rect(Rect2(to_px(look.position), look.size * s), Color(INK, 0.6), false)
 	if wind >= 0:
-		_draw_rose(o + Vector2(board.width * s, 0) + Vector2(-34, 34))
+		# in the margin right of the chart when it fits there, so it hides no
+		# marks; else inside the chart's top-right corner
+		var right: float = o.x + board.width * s
+		var margin: float = get_viewport_rect().size.x - right
+		var x: float = right + margin / 2.0 if margin >= 2.0 * WindRose.RADIUS + 12.0 else right - WindRose.RADIUS - 6.0
+		WindRose.draw(self, Vector2(x, o.y + WindRose.TOP + 6.0), wind)
 
 
 func _sail(b: Vector2i) -> bool:
@@ -242,21 +248,6 @@ func _draw_map_course(s: float) -> void:
 	if not board.gates.is_empty():
 		var g: PackedVector2Array = board.gates[0]
 		draw_line(to_px(g[0]), to_px(g[1]), COURSE, 2.0)
-
-
-## A compass rose with the wind arrow flying from where the wind blows from.
-func _draw_rose(at: Vector2) -> void:
-	draw_circle(at, 26, Color(PAPER, 0.92))
-	draw_arc(at, 26, 0, TAU, 48, INK, 1.5)
-	draw_arc(at, 22, 0, TAU, 48, Color(INK, 0.5))
-	for k in 8:
-		var u := Vector2(Rules.DIRS[k]).normalized()
-		draw_line(at + u * (22 if k % 2 == 0 else 24), at + u * 26, INK)
-	draw_string(ThemeDB.fallback_font, at + Vector2(-4, -29), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, INK)
-	var to := -Vector2(Rules.DIRS[wind]).normalized()  # the wind blows away from its source
-	draw_line(at - to * 18, at + to * 12, COURSE, 2.5)
-	draw_colored_polygon(PackedVector2Array([at + to * 19, at + to * 9 + to.orthogonal() * 6, at + to * 9 - to.orthogonal() * 6]), COURSE)
-	draw_string(ThemeDB.fallback_font, at + Vector2(-24, 42), "wind " + Rules.NAMES[wind], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, INK)
 
 
 func _dashed(a: Vector2, b: Vector2, color: Color, dash: float) -> void:

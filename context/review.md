@@ -158,3 +158,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --game=1` (anchors near the start; pan up-right to mark A); `--chart` (or Tab) for the chart.
 - **Calls made alone:** the chart still shows no Sailors' Luck anchors (it never has); I left it so, as adding them is a new feature rather than a size change. Say if the chart should show them (a small gold dot would do).
 - **Judge:** the sizes (the medallion is now a little taller than a block row); whether the buoy should grow more than 25%.
+
+## Second run (section 39), C4: one wind rose for every view, a bit bigger
+- **What:** the compass rose (parchment disc, rings and ticks, 8-point star, red fleur at north, the bold blue wind arrow) now lives in `presentation/ui/wind_rose.gd` (`WindRose.draw(canvas_item, centre, wind)`). Play, replay and the chart all call it. The chart's old plain rose and `BoardView.draw_wind` are gone. It is 25% bigger (`WindRose.SCALE`) and has a small parchment tag under it, "wind NW", in every view (the chart's rose had that label before). Play and replay put it in the top-right corner. The chart puts it in the paper margin to the right of the chart when it fits (so it hides no marks: at its old place inside the corner it covered mark A's letter on circuit_1), or else inside the top-right corner.
+- **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1`, then Tab for the chart.
+- **Calls made alone:** the name tag in every view (a rose that is "the same one" in both views needed it in both or neither, and the name helps at a glance); the margin placement on the chart.
+- **Judge:** the size; whether the "wind NW" tag in the close view repeats the prompt line too much.
