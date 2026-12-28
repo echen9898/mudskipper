@@ -4,7 +4,7 @@ Created 2026-12-26 from a planning session in the Mudskipper repo, so a fresh se
 
 ## Where things stand (updated 2026-12-27, session 4)
 
-**Session 24 (2026-12-28):** coves built (section 30). circuit_1 is the standard map (section 37): setups v1 to v4 and circuit_v3 deleted (standard_1 kept for tests). Balance on circuit_1: long course kept (Eric), target camping on a third of nights; v4 now has caps 7/3, `camp_max` 5 and 40 campsites, which gives 35%. **Second run (section 39) built, all groups A to J, one commit per item, logged in `context/review.md`:** HUD counters, pause dims the HUD, fast menus, 5 save slots + Load, camera past edges, grid key G; sail/puff card icons, bigger Luck and buoys, shared wind rose; buoys and tent flags occlude correctly, hatched wind shadows; night solver 168 s → 6 s (multithreaded by phase); blended clouds + birds; 3D lighthouses on grass with sweeping beams; rocks on empty coves, see-through tents; trees as swaying sprites, outlines, textures; four-facing camera (Q/E). 89 tests pass. **Next: Eric reviews review.md (each entry lists what to judge); then the remaining night-run items 21 (houses), 22 (wildlife), 12 (reefed sheets).**
+**Session 24 (2026-12-28):** coves built (section 30). circuit_1 is the standard map (section 37): setups v1 to v4 and circuit_v3 deleted (standard_1 kept for tests). Balance on circuit_1: long course kept (Eric), target camping on a third of nights; v4 now has caps 7/3, `camp_max` 5 and 40 campsites, which gives 35%. **Second run (section 39) built, all groups A to J, one commit per item, logged in `context/review.md`:** HUD counters, pause dims the HUD, fast menus, 5 save slots + Load, camera past edges, grid key G; sail/puff card icons, bigger Luck and buoys, shared wind rose; buoys and tent flags occlude correctly, hatched wind shadows; night solver 168 s → 6 s (multithreaded by phase); blended clouds + birds; 3D lighthouses on grass with sweeping beams; rocks on empty coves, see-through tents; trees as swaying sprites, outlines, textures; four-facing camera (Q/E). 89 tests pass. **Eric reviewed (section 40). Next: section 40's list (clouds above everything and cloud shapes, visible tree sway, facing in saves, fewer trees near lighthouses, wildlife, the other boat models and their sheets), then night-run item 21 (houses).**
 
 **Session 15 (2026-12-27):** section 27 step 1 built: layout shapes, shore padding and `channel`-wide channels, and `configs/maps/circuit_1.json` (see section 27, "Built (session 15)"). standard_1 is bit-identical. **Next: Eric judges the circuit_1 chart, then step 2 (bay start, A/B/C gates to port, solver on gates).**
 
@@ -1471,3 +1471,18 @@ More runs (7/3 caps, 50 games each):
 | **camp_max 5, 40 campsites (spacing 3)** | **2.6** | **4.9** | **35%** | **116** | **13/18/10/9** |
 
 **Picked (Claude, on Eric's target):** v4 now has wind cards 7, spinnakers 3, `camp_max` 5; `circuit_1_v4` has 40 campsites at spacing 3 (41 with the coverage top-up). On target for camping on a third of nights; seats within about 2 sd. Where camps were short, the limit was a site within reach at dusk, not the reward. Costs: the night solver build grows to about 3 min with the bigger hand (group E of section 39 works on it).
+
+## 40. Eric's notes after the second run (session 24, end)
+
+**Liked:** the grid, cliff speckle, birds, lighthouses (the night beams especially), wind and spinnaker icons, the camera swing. Home page showing only north is fine. Trees vanishing near lighthouses on a swing is fine: just put fewer trees near lighthouses.
+
+**To do next (fresh session, same unattended way of working as section 39: one subagent per group, small screenshots, tests and a commit per item, review.md entries):**
+1. **Clouds above everything:** they pass through land today; draw them (and their shadows on top of the land too) above all world layers: land, trees, lighthouses, boats.
+2. **Cloud shapes:** more cloud-shaped: flatter bottoms, rounded, billowing tops; ten or more distinct shape types (cumulus, long flat stratocumulus, small fair-weather puffs, towering, wispy, and so on). Slightly transparent so boats show through, still textured.
+3. **Trees sway visibly:** today the sway isn't noticeable. Trees should bend a bit, with leaf/needle texture on the crown surface that warps slightly in the wind (gusts rolling through).
+4. **Save the camera facing with the game** (save slots and Continue).
+5. **Fewer trees near lighthouses** (clear a wider ring) so swings don't make trees pop.
+6. **Wildlife** (night-run item 22, not built yet): section 10's list (seal, puffin, moose, eagle and osprey, great white, porpoise, minke, lobster, loon, raccoon, gulls, cormorants), by habitat, animating now and then, more often near boats sailing or making camp. Visual only.
+7. **The other boat models** with all their sheets (sailing, turns, spinnaker, moored, camp, reefed: night-run item 12), through the pixgen pipeline in the Mirror sheet's style (sections 19, 21 item 2, 31).
+
+**Answered:** shore padding exists (circuit_1 `pad`: water touching land is closed). The G grid outlined padding squares too; **fixed (session 24)**: it now outlines only squares a boat may enter.

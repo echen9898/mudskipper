@@ -749,10 +749,11 @@ static func draw_luck(ci: CanvasItem, c: Vector2) -> void:
 ## between water and land.
 func _draw_overlay() -> void:
 	var o: Node2D = _baked.overlay
-	if full_grid:  # outlines, so the tiles read without tinting the sea; land art covers its own
+	if full_grid:  # outlines, so the tiles read without tinting the sea; only squares a boat may enter (padding left out)
 		for by in _board.height:
 			for bx in _board.width:
-				_box(o, Vector2i(bx, by), 1, Color(1, 1, 1, 0.22), 1)
+				if _board.is_open(Vector2i(bx, by)):
+					_box(o, Vector2i(bx, by), 1, Color(1, 1, 1, 0.22), 1)
 	if grid_at != NO_BLOCK:
 		for by in _board.height:
 			for bx in _board.width:
