@@ -233,9 +233,10 @@ def lighthouse_sites(f: "lab.Field", hgt: np.ndarray, parts: np.ndarray, w: int,
 
 def cleared(dx: float, dy: float) -> bool:
 	'''True if a tree this far (plane metres) from a lighthouse's foot is
-	cleared: within LIGHTHOUSE_CLEAR_M, or in front of it (nearer the
-	viewer, so it would hide the tower) within twice that.'''
-	return np.hypot(dx, dy) < LIGHTHOUSE_CLEAR_M or (abs(dx) < LIGHTHOUSE_CLEAR_M and -2 * LIGHTHOUSE_CLEAR_M < dy < 0)
+	cleared: within twice LIGHTHOUSE_CLEAR_M, a ring wide enough that no
+	facing needs its own in-front strip, so a swing pops no trees (section
+	40, 5).'''
+	return np.hypot(dx, dy) < 2 * LIGHTHOUSE_CLEAR_M
 
 
 def in_front(m: np.ndarray, d: np.ndarray, d0: float, dep: np.ndarray, ax: int, ay: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

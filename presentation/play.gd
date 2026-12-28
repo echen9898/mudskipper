@@ -201,6 +201,9 @@ func _ready() -> void:
 		if arg.begins_with("--facing="):
 			_view.set_facing(Facing.parse(arg.trim_prefix("--facing=")))
 			_after_swing()
+	if int(saved.get("facing", 0)) != 0 and _view.get("_baked").has_facings():  # the save's facing wins (section 40, 4)
+		_view.set_facing(int(saved.facing))
+		_after_swing()
 	for i in players:
 		_view.add_boat()
 		_from.append(_game.players[i].pos)
@@ -773,7 +776,7 @@ func _open_slots() -> void:
 ## Writes the game to save slot `slot`: the setup arguments, the state and
 ## the screenshot taken as the pause menu opened.
 func _save_game(slot: int) -> void:
-	Launch.write_slot(slot, {"args": _args, "state": _game.save_state()}, _shot)
+	Launch.write_slot(slot, {"args": _args, "state": _game.save_state(), "facing": _view.facing}, _shot)
 
 
 static func _hidden_label() -> Label:

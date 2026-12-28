@@ -43,7 +43,7 @@ func setup(size: Vector2, seed_value: int) -> void:
 	noise.seed = seed_value
 	noise.frequency = 0.07 * TEXEL
 	noise.fractal_octaves = 2
-	z_index = 50
+	z_index = 980  # over the land, trees, lighthouses and boats (row * 10), under GHOST_Z and labels (section 40, 1)
 	var birds := Birds.new()
 	add_child(birds)
 	birds.setup(seed_value + 1)
