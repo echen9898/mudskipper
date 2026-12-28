@@ -30,6 +30,6 @@ func test_every_setup_and_config_loads() -> void:
 
 func test_swaps_replace_one_part() -> void:
 	var s: RefCounted = Setup.named("standard", {"voyage": "out_and_back"})
-	check(s.error == "" and s.names.voyage == "out_and_back" and s.names.map == "standard_1", s.describe())
+	check(s.error == "" and s.names.voyage == "out_and_back" and s.names.map == "circuit_1", s.describe())
 	check(s.voyage.route.size() == 2, "the swapped voyage was loaded")
 	check(Setup.named("standard", {"rules": "no_such_rules"}).error != "", "a missing file is an error")

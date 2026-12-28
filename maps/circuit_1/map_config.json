@@ -4,6 +4,8 @@
 	"edge": 0,
 	"channel": 4,
 	"pad": true,
+	"coves": 60,
+	"cove_spacing": 3.0,
 	"hill_step": 0.2,
 	"start": [
 		0.9367,

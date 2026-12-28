@@ -291,7 +291,7 @@ func test_out_and_back_voyage() -> void:
 
 func test_voyage_on_standard_board() -> void:
 	var b: RefCounted = Setup.named("standard").board()
-	check(b.marks.is_empty() and b.legs.size() == 1 and not b.legs[0].is_empty(), "marks replaced by a destination")
+	check(b.legs.size() >= 4, "the circuit has its legs: %d" % b.legs.size())
 	check(b.campsites.size() >= 6 and b.anchors.size() >= 4, "%d campsites, %d anchors" % [b.campsites.size(), b.anchors.size()])
 	var turns: Array[int] = []
 	for w in 8:
