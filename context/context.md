@@ -1445,4 +1445,4 @@ Eric: once the card-cap rollouts finish, build everything in section 38 without 
 - **G. Lighthouses:** on grass, not cliffs, sited less cartoonishly; at night, a sweeping beam or a realistic glow or pulse.
 - **H. Campsite readability:** small rocks (or cliffs) on shores that look like campsites but aren't; make campsites behind land easier to spot.
 - **I. Build (Eric: go for it, we can change it later):** full 3D lighthouse models with more realistic pixel-art renders; trees as full sprites (fixes broken outlines), land outlines and rock, cliff and grass textures. Commit as you go.
-- **J. Proposal only, for Eric to decide (write in section 38, don't build):** the camera swinging to four facings with campsites visible from all of them.
+- **J. Build last (Eric: go for it, can change later):** the camera swinging to four facings (N, E, S, W) at the player's command, campsites visible from every facing. The baked art is lit and drawn for one facing, so this likely means baking four views per map (or rendering the land from heights per facing); plan in review.md first, then build. Commit as you go.
