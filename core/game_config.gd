@@ -67,3 +67,18 @@ var max_spinnakers := 2
 ## turn order is the seat order)
 var random_grid := false
 var max_rounds := 200  # a game stops here even if boats are still racing
+## night under reefed sail (context section 35; rules v4). Rounds of day, then
+## rounds of night; 0 = off. At night a boat at sea moves 1 block (no
+## spinnaker) and then rests night_move_every - 1 turns; a boat may camp on a
+## free campsite (or in the last `dusk` rounds of day, waiting for dark) and
+## earns 1 point per night round there, at most camp_max, traded when it
+## leaves or at dawn: 1 point = 1 wind card, 2 points = 1 spinnaker
+var day_rounds := 0
+var night_rounds := 0
+var night_move_every := 2
+var camp_max := 3
+## most wind cards a boat may hold (camp trades and Radio check stop here);
+## 0 = no limit
+var wind_cards_max := 0
+## the first player of a round moves on one seat every new day
+var rotate_first := false

@@ -16,3 +16,8 @@ One entry per item built: what it is, how to see it, what to judge, and any call
   - Both are rules settings (`ripped_moves`, `oars_blocks`, `oars_then_sail`), so older setups are unchanged.
 - **Judge:** whether the swings feel right (good cards +1 to +3 rounds, bad −1 to −2.5); the names.
 - **Found on the way:** with the deck off, played cards went back into the discard pile and were drawn again at anchors; now an empty deck means no draws.
+
+## Item 2: the night rule (rules v4; section 35, step 2)
+- **What:** `--setup=v4` = v3 plus day 6 / night 6 rounds, reefed night moves (1 block, then a rest turn), camping only at night or in the last 2 day rounds (dusk, waiting for dark), 1 point per night round at camp up to 3, traded at leaving or dawn (1 = wind card, 2 = spinnaker), at most 5 wind cards, first player rotating each day. Details in context section 35, "Built (night run, item 2)".
+- **Calls made alone:** dusk camping (the last 2 day rounds): without it a boat can only camp by landing on a site during the night itself, since boats can't stop in daylight; points come only from night rounds, so camping early costs ground. Nights at sea are counted as nights in which a boat never camped.
+- **Judge:** later, in play (needs items 3 and 14).

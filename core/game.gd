@@ -39,6 +39,11 @@ class Player:
 	var damp := false  # Damp sleeping bag: the next camp costs a night or half its refill (no restock under restock rules)
 	var ripped_left := 0  # moves until a Ripped sail mends itself (cfg.ripped_moves)
 	var moonlit := false  # Full moon played: full speed at night until morning
+	var points := 0  # night rule: camp points earned at the current camp
+	var soggy := false  # night rule: this camp was made in a damp sleeping bag, so it earns nothing
+	var trade := "cards"  # night rule: how points are traded: "cards", or "spinnaker" (as many as allowed, the rest cards)
+	var rest := 0  # night rule: turns still to rest after a reefed move
+	var camped_tonight := false  # night rule: camped at some point this night
 	var place := 0  # finishing place; 0 while racing
 	var leg := 0  # index into board.legs of the area to reach next
 	var used_sites: Array[int] = []  # campsites camped at on this leg: closed to this boat until the next leg
@@ -71,7 +76,8 @@ class Turn:
 	var spinnaker := false  # raise one for this move (broad reach or run)
 	var camp := false  # make camp; the move must end on a campsite
 	var damp_night := false  # with a damp sleeping bag: an extra night (true) or half refill
-	var restock := "cards"  # with cfg.restock, what a camp restocks: "cards" or "spinnaker"
+	var restock := "cards"  # with cfg.restock, what a camp restocks: "cards" or "spinnaker"; under the night rule, how its points are traded
+	var leave := false  # night rule: break camp (trading the points) and sail on, reefed
 
 
 var board: RefCounted
@@ -79,6 +85,7 @@ var cfg: RefCounted
 var players: Array[Player] = []
 var wind: int
 var current := 0
+var first := 0  # who moves first this round (moves on each day with cfg.rotate_first)
 var round_no := 1
 var finished := 0
 var deck: Array[String] = []
@@ -136,12 +143,28 @@ func is_over() -> bool:
 func must_pass() -> bool:
 	var p := players[current]
 	var at_finish: bool = p.leg == board.legs.size() - 1 and board.legs[p.leg].has(p.pos)
-	return p.skip > 0 or p.nights > 0 or blanketed(current) or at_finish or (cfg.night_every > 0 and p.site >= 0)
+	if night_on() and p.site >= 0:
+		return not is_night()  # at night a camper chooses to stay or leave
+	return p.skip > 0 or p.nights > 0 or blanketed(current) or at_finish or (cfg.night_every > 0 and p.site >= 0) or (night_on() and p.rest > 0 and is_night())
+
+
+## True if the night rule (day and night rounds) is on.
+func night_on() -> bool:
+	return cfg.day_rounds > 0 and cfg.night_rounds > 0
+
+
+## True if round r (default: this one) is a night round.
+func is_night(r: int = -1) -> bool:
+	if not night_on():
+		return false
+	return ((round_no if r < 0 else r) - 1) % (cfg.day_rounds + cfg.night_rounds) >= cfg.day_rounds
 
 
 ## Rounds left before dark, this one included (1 = night falls after this
 ## round); 0 if nightfall is off.
 func rounds_to_dark() -> int:
+	if night_on():
+		return 0 if is_night() else cfg.day_rounds - (round_no - 1) % (cfg.day_rounds + cfg.night_rounds)
 	if cfg.night_every <= 0:
 		return 0
 	return cfg.night_every - (round_no - 1) % cfg.night_every
@@ -164,6 +187,8 @@ func blocks(i: int, heading: int, w: int, raise: bool) -> int:
 	var off := Rules.off_wind(heading, w)
 	if off == 0:
 		return 0
+	if is_night() and not p.moonlit:
+		return 1  # reefed: 1 block, no spinnaker
 	var n: int = Rules.BLOCKS[off] + p.bonus[off]
 	if off >= 3 and (p.spinnaker_up or raise) and p.energy > 0:
 		n = maxi(n, cfg.spinnaker_blocks)
@@ -260,6 +285,11 @@ func play(t: Turn) -> String:
 			_log(i, "breaks camp with %d energy" % p.energy)
 		else:
 			_log(i, "spends another night at camp")
+	elif night_on() and p.site >= 0 and not (is_night() and t.leave):
+		_log(i, "stays at camp" if is_night() else "waits at camp for dark")
+	elif night_on() and p.rest > 0 and is_night():
+		p.rest -= 1
+		_log(i, "rests under reefed sail")
 	elif cfg.night_every > 0 and p.site >= 0:
 		_log(i, "waits at camp for dark")
 	elif blanketed(i):
@@ -267,6 +297,8 @@ func play(t: Turn) -> String:
 		_log(i, "is blanketed and loses the turn")
 	else:
 		var saved := _save()
+		if night_on() and p.site >= 0:  # leaving camp at night
+			_break_camp(i, t.restock)
 		var err := _take_turn(i, t)
 		if err != "":
 			_load(saved)
@@ -299,7 +331,7 @@ func _take_turn(i: int, t: Turn) -> String:
 		p.stats.wind_spent += t.wind_cards
 		_note(i, "wind", t.wind_cards)
 		_log(i, "turns the wind to %s" % Rules.NAMES[wind])
-	if t.camp and t.heading == -1 and cfg.night_every > 0 and not adrift(i):
+	if t.camp and t.heading == -1 and (cfg.night_every > 0 or night_on()) and not adrift(i):
 		return _camp(i, t)  # camp in place: already on a campsite at dusk
 	if not _rowed:
 		var err := _sail(i, t)
@@ -334,14 +366,17 @@ func _sail(i: int, t: Turn) -> String:
 		return "heading %s is not legal" % Rules.NAMES[clampi(t.heading, 0, 7)]
 	var off := Rules.off_wind(t.heading, wind)
 	var tired := p.energy <= 0
+	var reefed: bool = is_night() and not p.moonlit
 	if t.spinnaker:
-		if p.spinnakers == 0 or p.spinnaker_up or off < 3 or tired:
+		if p.spinnakers == 0 or p.spinnaker_up or off < 3 or tired or reefed:
 			return "can't raise a spinnaker now"
 		p.spinnakers -= 1
 		p.spinnaker_up = true
 		_note(i, "spinnaker")
-	if off <= 2 or tired:
+	if off <= 2 or tired or reefed:
 		p.spinnaker_up = false
+	if reefed:
+		p.rest = cfg.night_move_every - 1
 	p.energy = maxi(0, p.energy - cfg.energy_cost[off])
 	if tired:
 		p.stats.tired_moves += 1
@@ -360,8 +395,27 @@ func _camp(i: int, t: Turn) -> String:
 		return "no campsite here"
 	if not can_camp(i, s):
 		return "already camped here on this leg"
-	if cfg.night_every > 0 and rounds_to_dark() > cfg.dusk:
-		return "camp only at dusk, the last %d rounds before dark" % cfg.dusk
+	if (cfg.night_every > 0 or night_on()) and rounds_to_dark() > cfg.dusk:
+		return "camp only at night or at dusk, the last %d rounds before dark" % cfg.dusk
+	if night_on():
+		for j in players.size():
+			if j != i and players[j].place == 0 and players[j].site == s:
+				return "P%d is camped here" % (j + 1)
+		if t.restock != "cards" and t.restock != "spinnaker":
+			return "trade for cards or a spinnaker, not '%s'" % t.restock
+		p.site = s
+		p.points = 0
+		p.trade = t.restock
+		p.soggy = p.damp
+		p.damp = false
+		p.rest = 0
+		p.camped_tonight = p.camped_tonight or is_night()
+		p.spinnaker_up = false
+		p.used_sites.append(s)
+		p.stats.camps += 1
+		_note(i, "camp_" + t.restock)
+		_log(i, "makes camp%s" % (" in a damp sleeping bag" if p.soggy else ""))
+		return ""
 	for j in players.size():
 		if j != i and players[j].place == 0 and players[j].site == s:
 			if p.wind_cards < cfg.raft_fee:
@@ -405,6 +459,28 @@ func _camp(i: int, t: Turn) -> String:
 	p.stats.camps += 1
 	_log(i, "makes camp: %d night(s), +%d energy" % [p.nights, gain])
 	return ""
+
+
+## Night rule: player i leaves camp, trading its points (`trade` "cards" or
+## "spinnaker": as many spinnakers as points and the limit allow, 2 points
+## each, the rest as wind cards).
+func _break_camp(i: int, trade: String) -> void:
+	var p := players[i]
+	var pts := 0 if p.soggy else p.points
+	var spins := 0
+	if trade == "spinnaker":
+		spins = mini(pts / 2, maxi(0, cfg.max_spinnakers - p.spinnakers))
+	p.spinnakers += spins
+	p.wind_cards = _card_cap(p.wind_cards + pts - 2 * spins)
+	_log(i, "breaks camp: %d point(s) for %d spinnaker(s) and %d wind card(s)" % [pts, spins, pts - 2 * spins])
+	p.points = 0
+	p.soggy = false
+	p.site = -1
+
+
+## Wind cards held after a gain, within cfg.wind_cards_max (0 = no limit).
+func _card_cap(n: int) -> int:
+	return mini(n, cfg.wind_cards_max) if cfg.wind_cards_max > 0 else n
 
 
 func _play_card(i: int, c: Dictionary) -> String:
@@ -536,7 +612,7 @@ func give(i: int, card: String) -> void:
 			p.wind_cards = mini(cfg.wind_cards, p.wind_cards + cfg.forecast_cards)
 		"radio":
 			for j in players.size():
-				if j != i and players[j].place == 0 and players[j].wind_cards > 0:
+				if j != i and players[j].place == 0 and players[j].wind_cards > 0 and _card_cap(p.wind_cards + 1) > p.wind_cards:
 					players[j].wind_cards -= 1
 					p.wind_cards += 1
 		"lobster_pot":
@@ -640,15 +716,55 @@ func _finish(i: int) -> void:
 
 func _next() -> void:
 	var n := players.size()
-	for k in n:
+	for k in 2 * n:
 		current = (current + 1) % n
-		if current == 0:
+		if current == first:
 			if cfg.night_every > 0 and round_no % cfg.night_every == 0:
 				_nightfall()
+			_end_round()
 			round_no += 1
 			_weather()
+			if night_on():
+				_new_round()
+			current = first
 		if players[current].place == 0:
 			return
+
+
+## Night rule, at the end of a round: campers earn a point for a night round.
+func _end_round() -> void:
+	if not is_night():
+		return
+	for p in players:
+		if p.place == 0 and p.site >= 0:
+			p.points = mini(p.points + 1, cfg.camp_max)
+			p.camped_tonight = true
+
+
+## Night rule, at the start of round round_no: night falls (spinnakers come
+## down) or day breaks (campers trade and sail, rests and full moons end, the
+## first player moves on).
+func _new_round() -> void:
+	var phase: int = (round_no - 1) % (cfg.day_rounds + cfg.night_rounds)
+	if phase == cfg.day_rounds:
+		events.append("R%d: night falls" % round_no)
+		for p in players:
+			p.spinnaker_up = false
+	elif phase == 0:
+		events.append("R%d: day breaks" % round_no)
+		for i in players.size():
+			var p := players[i]
+			if p.place > 0:
+				continue
+			if p.site >= 0:
+				_break_camp(i, p.trade)
+			elif not p.camped_tonight:
+				p.stats.nights_at_sea += 1
+			p.rest = 0
+			p.moonlit = false
+			p.camped_tonight = false
+		if cfg.rotate_first:
+			first = (first + 1) % players.size()
 
 
 ## True if moves cost energy (rules before v3).
@@ -698,7 +814,7 @@ func _save() -> Array:
 	var ps: Array[Player] = []
 	for p in players:
 		ps.append(p.copy())
-	return [ps, wind, deck.duplicate(), discard.duplicate(), _rng.state, events.size(), finished, card_counts.duplicate()]
+	return [ps, wind, deck.duplicate(), discard.duplicate(), _rng.state, events.size(), finished, card_counts.duplicate(), _extra]
 
 
 func _load(s: Array) -> void:
@@ -710,3 +826,4 @@ func _load(s: Array) -> void:
 	events.resize(s[5])
 	finished = s[6]
 	card_counts = s[7]
+	_extra = s[8]
