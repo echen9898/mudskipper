@@ -1373,3 +1373,11 @@ Build plan:
 | 12 | 93% | 89% |
 
 Waiting on Eric: longer reach plus an earlier dusk, islets in the open stretches, or both.
+
+**Decided (Eric, session 24):** option 1 first (longer reach, earlier dusk); islets later if the rollouts say camping is still too rare, probably a combination.
+
+**Built (session 24), steps 1 to 3:**
+1. circuit_1 gets `coves: 60, cove_spacing: 3` (56 fit), rebaked. `circuit_1_v4` = circuit_1's course + `site_reach` 10, `site_choice` 1, 12 anchors (spacing 5): 29 campsites, 85.6% coverage (the test's 85% floor holds). Rules v4 `dusk` 2 → 4 (boats may make camp from 4 rounds before dark). `standard` = circuit_1 + circuit_1_v4 + v4.
+2. Setups v1 to v4 and circuit_v3 deleted. `Launch.DEFAULT`, home and saved launch settings (a deleted setup falls back to standard) point at standard; tests that need the old boards name the parts (`{"map": "standard_1", "voyage": "out_and_back_v3", "rules": "v3"}`, or circuit_1 + `circuit_1` voyage + v3). **standard_1 stays**: tests use it (pinned hash, solver checks, fast). map_test and dump_board default to circuit_1.
+3. Night bot build on circuit_1: **96 s** (native NightCore; 9 s on standard_1). Play builds it on a thread, so humans can move but the first bot turn waits. A speed-up is a separate job if it bothers in play.
+4. **For Eric's eye:** a one-block cove reads only as a small dent in the cliff art (`godot --path . res://presentation/map_test.tscn --windowed -- --at=57,42 --zoom=2`); the campsite icon will mark it in play.
