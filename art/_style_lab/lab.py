@@ -20,7 +20,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from pixgen.camera import load_cameras
-from pixgen.finish import colour
+from pixgen.finish import _shift, colour
 from pixgen.palette import load_palette
 from pixgen.raster_mesh import Mesh, mesh_buffers, render_mesh
 from pixgen.terrain import heightfield_tris, value_noise
@@ -442,6 +442,40 @@ def detail(m: np.ndarray, t: np.ndarray, pal) -> np.ndarray:
 	for k in (1, 2, 3):
 		water_below |= np.vstack([m[k:], np.full((k, W), -1)]) == -1
 	m[rock & water_below] = rw
+	return t
+
+
+CREASE_TOP, CREASE_FACE = 0.8, 0.55	# normal z of a level top and of a steep face
+RIDGE_M = 1.0	# depth jump within one material that draws an outline
+
+
+def edges(m: np.ndarray, t: np.ndarray, d: np.ndarray, nrm: np.ndarray) -> np.ndarray:
+	'''Outlines pixgen's depth test leaves out on land (context section 39,
+	I), in each material's outline tone (tone 0).
+
+	- The top edge of every wall, riser and coastal bank: the first pixel
+	  of a steep face under a level top (pixgen sees no depth jump there).
+	- A ridge in front of more of the same ground: a depth jump of RIDGE_M
+	  within one material (pixgen outlines only where materials change).
+	- None along the waterline, which the surf already draws.
+
+	Args:
+		m: Materials, after detail().
+		t: Tones, after detail().
+		d: Depths (bigger is nearer).
+		nrm: Unit normals per pixel, zero where none.
+
+	Returns:
+		The tones.
+	'''
+	t = t.copy()
+	nz = nrm[..., 2]
+	top = _shift(np.where(m >= 0, nz, 0.0), 1, 0, 0.0)	# the pixel above
+	t[(m >= 0) & (top > CREASE_TOP) & (nz > 0) & (nz < CREASE_FACE)] = 0
+	for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+		n, nd = _shift(m, dy, dx, -1), _shift(d, dy, dx, -1e9)
+		t[(m >= 0) & (n == m) & (nd - d > RIDGE_M)] = 0
+	t[(m >= 0) & (t == 0) & (_shift(m, -1, 0, -1) < 0)] = 1	# nothing below: the waterline
 	return t
 
 

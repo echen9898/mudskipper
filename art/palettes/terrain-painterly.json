@@ -1,12 +1,12 @@
 {
 	"ramps": {
-		"granite": ["8c8590", "8c8590", "a8a0a6", "c9bfbd"],
-		"beach": ["b59f84", "b59f84", "cdb898", "e3d2b2"],
-		"meadow": ["6f8a55", "6f8a55", "8ea66a", "b0c283"],
-		"forest": ["3f5a44", "3f5a44", "50704f", "68875e"],
-		"rockweed": ["6a5e3c", "6a5e3c", "7f7248", "978a5c"],
-		"wetsand": ["9a8a74", "9a8a74", "ad9d84", "c2b296"],
-		"slab": ["9c8a8c", "9c8a8c", "bba6a2", "d9c7bf"]
+		"granite": ["5b5562", "8c8590", "a8a0a6", "c9bfbd"],
+		"beach": ["7a6650", "b59f84", "cdb898", "e3d2b2"],
+		"meadow": ["3d5434", "6f8a55", "8ea66a", "b0c283"],
+		"forest": ["233629", "3f5a44", "50704f", "68875e"],
+		"rockweed": ["433a23", "6a5e3c", "7f7248", "978a5c"],
+		"wetsand": ["675a48", "9a8a74", "ad9d84", "c2b296"],
+		"slab": ["675a5e", "9c8a8c", "bba6a2", "d9c7bf"]
 	},
 	"parts": {"cliff": "granite"}
 }

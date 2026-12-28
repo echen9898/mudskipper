@@ -230,3 +230,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/map_test.tscn -- --view=close --at=30,24 --zoom=2`, or play.
 - **Calls made alone:** same art as before (the spruce/fir/pine/birch models); sway this small (`lean`, `sway` in trees.gdshader: at 1 to 2 px it reads as a breeze, at 6 px as a gale); a tent's x-ray now draws over a boat in front of it too (rare, faint).
 - **Judge:** the sway amount and speed (watch a forest a while), and whether any tree now shows over a ridge that should hide it (`slack`).
+
+## Second run (section 39), I2: outlines on the land
+- **What:** the terrain palette (`art/palettes/terrain-painterly.json`) had its outline tone (tone 0) equal to its darkest shade, so the land had no outlines at all. Each material now has a dark outline shade, like the trees' and the lighthouses'. pixgen's silhouette ring and its outlines where materials meet at a depth jump now show. New `lab.edges()` (called by the bake after `detail()`) adds the ones pixgen can't see: the **top edge of every wall, riser and bank** (the first pixel of a steep face under a level top: cliff tops, ledge steps, coastal banks; a dark line under the existing bright grass lip), and **ridges in front of the same ground** (a depth jump of 1 m within one material). The waterline gets no dark line (the surf draws that edge). Cove rock piles and shore boulders pick up the outline too.
+- **See it:** `godot --path . res://presentation/map_test.tscn -- --view=close --at=30,24 --zoom=2`.
+- **Calls made alone:** the outline shades (darker and a little cooler than each ramp's base, softer than the trees' near-black); no line at the waterline; thresholds `CREASE_TOP` 0.8, `CREASE_FACE` 0.55, `RIDGE_M` 1.0 in lab.py.
+- **Judge:** the strength (the shades in the palette's first column), and whether the cliff-top line wants to be thicker.
