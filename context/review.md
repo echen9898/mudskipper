@@ -58,3 +58,8 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **What:** campsites are a two-tone A-frame tent (lit and shaded faces, dark door, red pennant, soft shadow; grey without the pennant when closed to the boat to move). Sailors' Luck anchors are a navy medallion with a gold rim and a white anchor (they were a red "?" disc). Code-drawn: `BoardView.draw_tent`, `BoardView.draw_luck`, reusable by the chart and the HUD.
 - **Judge:** the look. Note a tent's pennant can hide behind land (the overlay draws under the land layer).
 - **Also:** the night bots now play Full moon (they held it forever before): at the first night turn at sea, and that turn is planned at full speed.
+
+## Item 11: dusk and night light
+- **What:** `presentation/daylight.gd` gives a tint per round under the night rule: white by day, warming over the last 2 day rounds (dusk), deep blue at night, a pale dawn on the first day round; a `CanvasModulate` applies it to the board (not the HUD) in play (eased in) and replay. The round line counts rounds to dark and to dawn (item 8).
+- **See it:** `godot --path . res://presentation/replay.tscn -- --setup=v4 --game=3 --turn=40 --pause` (night); `--turn=28` for dusk.
+- **Judge:** the colours (night may be too dark to read the board; the constants are at the top of daylight.gd). The letterbox outside the map isn't tinted.

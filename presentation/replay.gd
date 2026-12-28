@@ -17,12 +17,15 @@ const Game := preload("res://core/game.gd")
 const Bot := preload("res://core/bot.gd")
 const Solver := preload("res://core/solver.gd")
 const Bots := preload("res://core/bots.gd")
+const Daylight := preload("res://presentation/daylight.gd")
 const Rules := preload("res://core/rules.gd")
 
 const BLOCK := BoardView.BLOCK
 const STEP_TIME := 0.6  # seconds per move at speed 1; a turn with no move is shorter
 const SPEEDS: Array[float] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0]
 
+var _light := CanvasModulate.new()  # dusk and night (Daylight)
+var _rules: RefCounted
 var _pack := PackLoader.new()
 var _board: RefCounted
 var _steps: Array[Dictionary] = []  # state before any turn, then after each turn
@@ -95,6 +98,8 @@ func _simulate(setup: RefCounted, game_no: int, players: int) -> void:
 	bot.spite = _spite
 	setup.rules.seed_value = game_no
 	bot.rng.seed = game_no
+	_rules = setup.rules
+	add_child(_light)
 	var g := Game.new(_board, setup.rules, players)
 	_steps.append(_snapshot(g, -1, 0))
 	while not g.is_over():
@@ -194,6 +199,7 @@ func _show() -> void:
 	_wind.queue_redraw()
 	_update_preview()
 	_view.started = now.boats.all(func(b: Dictionary) -> bool: return b.leg > 0)
+	_light.color = Daylight.tint(_rules, _steps[_shown].round)
 	_view.redraw()
 	_fill_hud(now)
 	_log.reset_size()

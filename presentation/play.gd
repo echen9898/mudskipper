@@ -19,6 +19,7 @@ extends Node2D
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
 const CardsHud := preload("res://presentation/cards_hud.gd")
+const Daylight := preload("res://presentation/daylight.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
 const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
@@ -48,6 +49,7 @@ var _humans := 1
 var _view := BoardView.new()
 var _chart := ChartView.new()
 var _hud := Label.new()
+var _light := CanvasModulate.new()  # dusk and night over the board (Daylight)
 var _cards := CardsHud.new()  # the players' hands, bottom of the screen
 var _log := _hidden_label()  # the event log: hidden unless --debug (context section 36)
 var _wind := Node2D.new()
@@ -91,6 +93,7 @@ func _ready() -> void:
 		elif arg.begins_with("--aim="):
 			var xy := arg.trim_prefix("--aim=").split(",")
 			_aim = Vector2(float(xy[0]), float(xy[1]))
+	add_child(_light)
 	_build_hud()
 	var setup: RefCounted = Setup.from_args(args)
 	var errors := _pack.load_pack()
@@ -387,6 +390,8 @@ func _show() -> void:
 	elif _t >= 1.0 and _hop_u >= 1.0 and who != _cam_seat and not g.is_over() and not g.must_pass():
 		_hand_off(who)
 	_update_preview()
+	var tint := Daylight.tint(g.cfg, g.round_no)
+	_light.color = _light.color.lerp(tint, minf(1.0, get_process_delta_time() * 1.5)) if _light.is_inside_tree() else tint
 	_view.redraw()
 	_wind.queue_redraw()
 	_wind.visible = not _chart.visible  # the chart has its own wind rose
