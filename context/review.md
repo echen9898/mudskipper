@@ -34,3 +34,8 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/replay.tscn -- --setup=v4 --game=1` (the extra tents along the course; the replay is still v3-styled: no night look yet).
 - **Calls made alone:** reach measured in blocks of water, not turns (wind-free, so a map passes or fails whatever the wind); the test asks 85%, not 95%, because open water on standard_1 can't be reached from any shore (coves, section 30, should fix that).
 - **Judge:** whether 36 tents on standard_1 look crowded.
+
+## Item 5: day/night length rollouts (section 35, step 5)
+- **What:** 9 configurations (5/5, 6/6, 8/8 × camp cap 2/3/4), 200 games each. Table and reading in context section 35 ("Built (night run, item 5)"). Tool: `uv run python tools/night_table.py runs/night/*.json`.
+- **Decided alone (yours to change):** v4 now defaults to **8 day / 8 night rounds, camp cap 3**: the fairest by seat (49/50/51/50), fewest nights at sea, 2.5 points per camp. Weak spot: the winner is within a round of second in only 30% of games (target 35%).
+- **Judge:** the length by feel when you play; to try another, `--rules=_trial_night_5_5_c2` (any of the 9).

@@ -53,7 +53,7 @@ class Player:
 	## "camp_spinnaker" (the restock; "camp" without restock rules)
 	var timeline: Array[Dictionary] = []
 	var finish_round := 0  # round the boat finished in; 0 while racing
-	var stats := {"turns": 0, "camps": 0, "tired_moves": 0, "cards": 0, "wind_spent": 0, "blanketed": 0, "lost_moves": 0, "drifts": 0, "nights_at_sea": 0, "rafts": 0}
+	var stats := {"turns": 0, "camps": 0, "tired_moves": 0, "cards": 0, "wind_spent": 0, "blanketed": 0, "lost_moves": 0, "drifts": 0, "nights_at_sea": 0, "rafts": 0, "points": 0, "spins_traded": 0}
 
 	func copy() -> Player:
 		var c := Player.new()
@@ -474,6 +474,8 @@ func _break_camp(i: int, trade: String) -> void:
 		spins = mini(pts / 2, maxi(0, cfg.max_spinnakers - p.spinnakers))
 	p.spinnakers += spins
 	p.wind_cards = _card_cap(p.wind_cards + pts - 2 * spins)
+	p.stats.points += pts
+	p.stats.spins_traded += spins
 	_log(i, "breaks camp: %d point(s) for %d spinnaker(s) and %d wind card(s)" % [pts, spins, pts - 2 * spins])
 	p.points = 0
 	p.soggy = false

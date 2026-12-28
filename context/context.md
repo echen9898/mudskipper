@@ -1329,3 +1329,21 @@ First v4 rollout (standard_1, 100 games, 4 bots): first finish 35.0 ± 4.8 round
 **Built (night run, item 4): campsite coverage.** `VoyageConfig.site_reach` (blocks of water, about 2 daytime turns at 5; 0 = off), `site_choice` (2), `site_cover` (0.95), `corridor` (3), `cover_spacing` (3). `Voyage.coverage(board, cfg)`: the share of the corridor (open blocks within `corridor` of `Route.shortest` round the course) with at least `site_choice` sites within `site_reach` steps through water. `Voyage._cover`: after the usual spread of sites, adds shore sites greedily (most uncovered corridor blocks first) until `site_cover` or no candidate helps. New voyage `out_and_back_v4` (v3's plus `site_reach` 5); `--setup=v4` uses it. Test: every setup whose rules have a night must have a coverage check and at least 85% coverage. **standard_1: v3's 24 sites cover 16% of the corridor; v4 adds 12 (36 sites) for 90%** (the rest is open water no shore site reaches; coves would close it).
 
 v4 rollout with coverage (100 games): first finish 31.0 ± 4.0, last 41.1 ± 3.2; **camps 1.9 per boat, nights at sea 0.7** (were 1.1 and 1.9); camp spread 5/93/235/67 (0/1/2/3+); seat wins 21/23/27/29; wind cards spent 4.6. Cards drawn: none (the bots don't value anchors yet: step 6).
+
+**Built (night run, item 5): day/night rollouts.** Trial rules `configs/rules/_trial_night_{5,6,8}_{same}_c{2,3,4}.json` (v4 with day = night rounds and `camp_max`), voyage `out_and_back_v4`, 200 games each, 4 night-solver bots; metrics in `runs/night/` (git-ignored); table by `uv run python tools/night_table.py runs/night/*.json`. New stats: `points` (traded) and `spins_traded`.
+
+| Day/night, camp_max | Last finish (median, sd/mean) | Margin / last | Winner's gap ≤ 1 | Camps per boat | Never camp | Nights at sea | Points per camp | Spinnaker share of points | Wind cards | Seat wins |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 5/5, 2 | 41, 9% | 20% | 42% | 2.08 | 0% | 1.10 | 1.91 | 57% | 3.9 | 59/52/42/47 |
+| 5/5, 3 | 40, 9% | 20% | 38% | 1.95 | 2% | 1.20 | 2.51 | 53% | 4.4 | 59/45/35/61 |
+| 5/5, 4 | 40, 8% | 20% | 36% | 1.98 | 1% | 1.13 | 3.01 | 53% | 4.8 | 69/41/41/49 |
+| 6/6, 2 | 41, 10% | 25% | 30% | 2.03 | 0% | 0.77 | 1.83 | 58% | 3.8 | 71/44/38/47 |
+| 6/6, 3 | 40, 9% | 26% | 32% | 1.95 | 1% | 0.69 | 2.66 | 49% | 4.6 | 44/41/61/54 |
+| 6/6, 4 | 40, 9% | 25% | 30% | 1.90 | 1% | 0.70 | 3.02 | 48% | 5.0 | 59/43/56/42 |
+| 8/8, 2 | 38, 10% | 15% | 45% | 1.86 | 2% | 0.29 | 1.84 | 61% | 3.5 | 64/51/44/41 |
+| **8/8, 3** | **38, 12%** | **24%** | **30%** | **1.76** | **2%** | **0.28** | **2.54** | **50%** | **4.1** | **49/50/51/50** |
+| 8/8, 4 | 38, 9% | 18% | 28% | 1.72 | 2% | 0.28 | 2.83 | 52% | 4.1 | 62/48/59/31 |
+
+Against section 26: every run meets length (5: 30 to 40 rounds, a touch over at 5/5 and 6/6), length spread (6: ≤ 15%), camping core (12: 1.5 to 3 camps, ≤ 5% never) and the real choice (14: spinnaker share 30% to 70%). They differ in nights at sea (8/8 has the fewest: long nights make the reefed crawl too slow to be worth it), closeness (7: winner's gap ≤ 1 in 35%: met by 5/5 c2 and c3 and 8/8 c2) and seat fairness (2: 38 to 62 per 200: 5/5 c4 and 6/6 c2 fail). Seat counts carry about ±7 of noise.
+
+**Claude's recommendation, now the v4 default: 8/8 with camp_max 3** (Eric's instinct: long enough to pull into a camp and use it; the fairest seats; 2.5 points per camp means staying longer is a real choice). Its weak spot is closeness (30% against 35%); 8/8 with camp_max 2 is closer (45%) but less fair by seat and makes the stay nearly automatic (1.84 of 2 points). **Eric picks by feel in play.**
