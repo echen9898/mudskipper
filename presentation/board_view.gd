@@ -22,7 +22,8 @@ const HAUL_TIME := 0.6  # seconds to pull a camped boat up a beach, or push it o
 const BOW_PX := 14.0  # bow tip from the sprite origin along the heading, ground px
 const ANCHOR_RODE := Color("3b2c22")
 const ILLEGAL := Color("e04040")
-const SHADOW := Color(0.02, 0.08, 0.16, 0.3)  # a boat's wind shadow
+const SHADOW := Color(0.02, 0.08, 0.16, 0.55)  # a boat's wind shadow: its outline and hatching
+const HATCH_GAP := 5  # px between the wind shadow's diagonal hatch lines
 const BUOY_RED := Color("c83c32")
 const LINE_GREEN := Color("3ec45a")  # the start and finish square (context section 31)
 const BUOY_DONE := Color(0.55, 0.55, 0.55)  # a mark the boat to move has rounded
@@ -623,8 +624,8 @@ func _draw_overlay() -> void:
 				var a := GRID_ALPHA * (1.0 - Vector2(b - grid_at).length() / GRID_REACH)
 				if a > 0.0 and _board.is_open(b):
 					_box(o, b, 2, Color(1, 1, 1, a), 0)
-	for b in shadows:
-		_box(o, b, 1, SHADOW, 0)
+	for b in shadows:  # outlined and hatched, not filled: a solid patch read as the boat's cast shadow (section 39, D3)
+		o.draw_texture(_hatch(Vector2i(BLOCK) - Vector2i(2, 2)), Vector2(b) * BLOCK + Vector2(1, 1), SHADOW)
 	_line_squares(o)
 	for l in _board.legs.size():
 		var centre := Vector2.ZERO
@@ -779,6 +780,25 @@ func _mask(size: Vector2i, width: int) -> ImageTexture:
 			if width > 0:
 				inside = inside and not _in_round_rect(p, Vector2(width, width), Vector2(size - Vector2i(width, width)), RADIUS - width)
 			if inside:
+				img.set_pixel(x, y, Color.WHITE)
+	_masks[key] = ImageTexture.create_from_image(img)
+	return _masks[key]
+
+
+## A white mask of a rounded box's 1 px outline with diagonal hatching
+## inside, rasterised like _mask().
+func _hatch(size: Vector2i) -> ImageTexture:
+	var key := [size, "hatch"]
+	if _masks.has(key):
+		return _masks[key]
+	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for y in size.y:
+		for x in size.x:
+			var p := Vector2(x + 0.5, y + 0.5)
+			if not _in_round_rect(p, Vector2.ZERO, Vector2(size), RADIUS):
+				continue
+			var edge := not _in_round_rect(p, Vector2.ONE, Vector2(size - Vector2i.ONE), RADIUS - 1)
+			if edge or (x + y) % HATCH_GAP == 0:
 				img.set_pixel(x, y, Color.WHITE)
 	_masks[key] = ImageTexture.create_from_image(img)
 	return _masks[key]

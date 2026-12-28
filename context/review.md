@@ -176,3 +176,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1` and look at the tents on the big west island's south shore.
 - **Calls made alone:** the whole tent icon is sorted, not just the pennant (one rule for every standing marker).
 - **Judge:** nothing new beyond the pennants now showing.
+
+## Second run (section 39), D3: wind shadows outlined and hatched
+- **What:** a blanketed block (a sailing boat's wind shadow) is no longer a solid grey-navy patch: it is a 1 px rounded outline with "/" diagonal hatching inside, 5 px apart, in a darker navy at 55% (`SHADOW`, `HATCH_GAP`; the mask is built once, like the grid's boxes). The water shows through, so it no longer reads as a boat's cast shadow.
+- **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1`: the blocks just downwind of the other boats.
+- **Calls made alone:** dark navy lines (same hue as before, stronger) rather than white, so they don't compete with the move grid's white outlines; one hatch direction whatever the wind.
+- **Judge:** the line strength and spacing; whether the hatching should run along the wind instead.
