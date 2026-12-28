@@ -1456,3 +1456,14 @@ Eric: once the card-cap rollouts finish, build everything in section 38 without 
 | 9/4 | 2.2 | 5.7 | 28% | 122 | 22/6/11/11 | 266 s |
 
 Raised caps barely move the ratio and both give **seat 1 nearly half the wins** (about 3 sd over fair, twice), and the build time grows with the hand size. Next: 7/3 with `camp_max` 4 and 5.
+
+More runs (7/3 caps, 50 games each):
+
+| variant | camps | nights at sea | camp share | first finish | seat wins 1/2/3/4 |
+|---|---|---|---|---|---|
+| camp_max 4 | 2.1 | 5.6 | 27% | 119 | 22/8/7/13 |
+| camp_max 5 | 2.2 | 5.4 | 29% | 118 | 15/11/11/13 |
+| camp_max 5, reefed move every 3 night rounds | 2.0 | 5.7 | 26% | 117 | 12/18/9/11 |
+| **camp_max 5, 40 campsites (spacing 3)** | **2.6** | **4.9** | **35%** | **116** | **13/18/10/9** |
+
+**Picked (Claude, on Eric's target):** v4 now has wind cards 7, spinnakers 3, `camp_max` 5; `circuit_1_v4` has 40 campsites at spacing 3 (41 with the coverage top-up). On target for camping on a third of nights; seats within about 2 sd. Where camps were short, the limit was a site within reach at dusk, not the reward. Costs: the night solver build grows to about 3 min with the bigger hand (group E of section 39 works on it).
