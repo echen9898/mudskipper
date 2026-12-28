@@ -14,7 +14,7 @@ extends Node2D
 ## (default 4), --humans=M (default 1; seats 1 to M), --game=K (shuffle and
 ## bot seed; default random), and --aim=DX,DY (fix the mouse at this offset
 ## from the boat to move, in blocks, for frame checks), --chart (open on the
-## chart).
+## chart), --debug (show the scrolling event log, bottom left).
 
 const PackLoader := preload("res://presentation/pack_loader.gd")
 const BoardView := preload("res://presentation/board_view.gd")
@@ -47,7 +47,7 @@ var _humans := 1
 var _view := BoardView.new()
 var _chart := ChartView.new()
 var _hud := Label.new()
-var _log := Label.new()
+var _log := _hidden_label()  # the event log: hidden unless --debug (context section 36)
 var _wind := Node2D.new()
 var _title := ""
 var _from: Array[Vector2i] = []  # each boat's block at the start of the glide
@@ -84,6 +84,8 @@ func _ready() -> void:
 			_humans = int(arg.trim_prefix("--humans="))
 		elif arg.begins_with("--game="):
 			game_no = int(arg.trim_prefix("--game="))
+		elif arg == "--debug":
+			_log.visible = true
 		elif arg.begins_with("--aim="):
 			var xy := arg.trim_prefix("--aim=").split(",")
 			_aim = Vector2(float(xy[0]), float(xy[1]))
@@ -513,6 +515,12 @@ func _choices() -> String:
 			var what := ("CAMP for a spinnaker" if _restock == "spinnaker" else "CAMP for wind cards") if _game.cfg.restock else "CAMP"
 			out.append("[C] campsite here: %s" % (what if _camp else "sail on"))
 	return "   ".join(out)
+
+
+static func _hidden_label() -> Label:
+	var l := Label.new()
+	l.visible = false
+	return l
 
 
 func _build_hud() -> void:

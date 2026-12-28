@@ -39,3 +39,7 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **What:** 9 configurations (5/5, 6/6, 8/8 × camp cap 2/3/4), 200 games each. Table and reading in context section 35 ("Built (night run, item 5)"). Tool: `uv run python tools/night_table.py runs/night/*.json`.
 - **Decided alone (yours to change):** v4 now defaults to **8 day / 8 night rounds, camp cap 3**: the fairest by seat (49/50/51/50), fewest nights at sea, 2.5 points per camp. Weak spot: the winner is within a round of second in only 30% of games (target 35%).
 - **Judge:** the length by feel when you play; to try another, `--rules=_trial_night_5_5_c2` (any of the 9).
+
+## Item 7: no scrolling event text in play
+- **What:** the white event log at the bottom left of `play.tscn` is hidden; `--debug` (after `--`) shows it again. The replay viewer keeps its log.
+- **Judge:** nothing to judge; the top-left HUD text stays until item 8's cards panel replaces it.

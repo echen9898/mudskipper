@@ -66,6 +66,10 @@ var max_spinnakers := 2
 ## rules v3: seats take random start blocks (the grid order is random; the
 ## turn order is the seat order)
 var random_grid := false
+## turns a Sailors' Luck draw is worth to the solver bots (the deck's average,
+## measured by tools/card_worth.gd; context section 35): a move that passes
+## an anchor scores that much better. 0 = the bots ignore anchors
+var anchor_bonus := 0.0
 var max_rounds := 200  # a game stops here even if boats are still racing
 ## night under reefed sail (context section 35; rules v4). Rounds of day, then
 ## rounds of night; 0 = off. At night a boat at sea moves 1 block (no

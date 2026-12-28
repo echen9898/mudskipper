@@ -463,7 +463,7 @@ func _search(g: RefCounted, i: int, from: Vector2i, leg: int, w0: int, c0: int =
 							score = 1.0
 							for jj in 2:
 								score += _binom[1][jj] * _camp_next(pair[0], pair[1], site, e, f1, 1 if night else 0, w + jj, c, s)
-					score += rng.randf() * noise
+					score += rng.randf() * noise - _luck(g, path)
 					if score < best.score:
 						best = {"score": score, "n": n, "heading": h, "raise": raise, "camp": camp, "restock": "cards", "wind": w, "from": from, "leg": leg}
 		if not moved:

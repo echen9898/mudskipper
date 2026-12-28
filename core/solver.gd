@@ -450,8 +450,9 @@ func _search(g: RefCounted, i: int, from: Vector2i, leg: int, w0: int) -> Dictio
 							options.append([2.0 + _landing(vl, q, w, maxi(c - fee, g.cfg.wind_cards), s, false, 2), "cards"])
 							if s < g.cfg.max_spinnakers:
 								options.append([2.0 + _landing(vl, q, w, c - fee, s + 1, false, 2), "spinnaker"])
+					var luck := _luck(g, path)
 					for o in options:
-						var score: float = o[0] + rng.randf() * noise
+						var score: float = o[0] - luck + rng.randf() * noise
 						if score < best.score:
 							best = {"score": score, "n": n, "heading": h, "raise": raise, "camp": camp, "restock": o[1], "wind": w, "from": from, "leg": leg}
 		if not moved:  # boxed in this wind: spend the cards and wait
@@ -459,6 +460,20 @@ func _search(g: RefCounted, i: int, from: Vector2i, leg: int, w0: int) -> Dictio
 			if score < best.score:
 				best = {"score": score, "n": n, "heading": -1, "raise": false, "camp": false, "restock": "cards", "wind": w, "from": from, "leg": leg}
 	return best
+
+
+## The anchor bonus for a move along path: cfg.anchor_bonus per anchor it
+## passes (each draws a card), if the deck is on. Only the turn search counts
+## it, not the values.
+## ponytail: myopic (the values don't plan a detour two moves ahead); put the
+## bonus in the kernels if bots still miss anchors they should take
+func _luck(g: RefCounted, path: Array[Vector2i]) -> float:
+	if _cfg.anchor_bonus == 0.0 or g.cfg.deck.is_empty():
+		return 0.0
+	var n := 0
+	for q in path:
+		n += 1 if _board.anchors.has(q) else 0
+	return n * _cfg.anchor_bonus
 
 
 ## Fog: each racing rival not far behind is sailed the way that leaves it
