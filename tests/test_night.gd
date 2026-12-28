@@ -151,3 +151,17 @@ func test_first_player_rotates_each_day() -> void:
 			order.append(g.current)
 		g.play(_turn(E) if not g.must_pass() else Game.Turn.new())
 	check(order == [1, 2, 0], "on day 2, P2 moves first: %s" % [order])
+
+
+## Play: a person's camp is offered only at dusk or at night (an illegal camp
+## would be refused, and play would fall back to a bot move).
+func test_play_offers_camp_only_at_dusk_or_night() -> void:
+	var Play: GDScript = load("res://presentation/play.gd")
+	var rows: Array[String] = ["######", "..C...", "S.....", "......"]
+	var g := Game.new(TestGame.new()._board(rows), _cfg(), 1)
+	g.wind = N
+	g.players[0].pos = Vector2i(1, 2)
+	check(not Play.human_turn(g, NE, 0, false, true)[0].camp, "no camp in full daylight")
+	g.round_no = 2
+	check(Play.human_turn(g, NE, 0, false, true)[0].camp, "camp at dusk")
+	check(g.play(Play.human_turn(g, NE, 0, false, true)[0]) == "", "and the engine takes it")

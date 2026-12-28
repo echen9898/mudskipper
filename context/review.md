@@ -63,3 +63,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **What:** `presentation/daylight.gd` gives a tint per round under the night rule: white by day, warming over the last 2 day rounds (dusk), deep blue at night, a pale dawn on the first day round; a `CanvasModulate` applies it to the board (not the HUD) in play (eased in) and replay. The round line counts rounds to dark and to dawn (item 8).
 - **See it:** `godot --path . res://presentation/replay.tscn -- --setup=v4 --game=3 --turn=40 --pause` (night); `--turn=28` for dusk.
 - **Judge:** the colours (night may be too dark to read the board; the constants are at the top of daylight.gd). The letterbox outside the map isn't tinted.
+
+## Item 14: camp flow in play (night rule)
+- **What:** at dusk or night, aim at a campsite and press C to camp (C again picks the trade: points for wind cards or a spinnaker). At camp at night the HUD says "CAMPED, n of 3 points"; **Enter** stays the round, **T** switches the trade, and **a click** on a heading breaks camp (trading now) and sails on reefed. Camping isn't offered before dusk. Bots don't pause in rounds where every racing boat is camped.
+- **See it:** `godot --path . res://presentation/play.tscn -- --setup=v4 --players=4 --humans=1` and sail to dusk (round 7 under 8/8).
+- **Calls made alone:** the T key for the trade (C already cycles camp on/off); a person still presses Enter for each night round they stay (so they can leave any round); bots skip quickly.
+- **Judge:** whether pressing Enter through a long night is tedious (an "auto-stay until points are full" toggle is easy to add).

@@ -8,7 +8,9 @@ extends Node2D
 ## passes play themselves. Away from your boat, drag to pan and wheel to zoom;
 ## a click skips a camera move. Before clicking: S raises a spinnaker for the
 ## move, + and - spend wind cards (the wind and the preview turn with them),
-## and C makes camp if the move lands on a campsite. Tab shows the chart
+## and C makes camp if the move lands on a campsite. Under the night rule, at
+## camp at night: Enter stays, T picks the trade (cards or a spinnaker), a
+## click breaks camp and sails on reefed. Tab shows the chart
 ## (section 28); a click on it looks there in the close view.
 ## Command line, after `--`: the setup arguments (core/setup.gd), --players=N
 ## (default 4), --humans=M (default 1; seats 1 to M), --game=K (shuffle and
@@ -66,6 +68,7 @@ var _raise := false  # S: raise a spinnaker if the move allows one
 var _spend := 0  # + and -: wind cards to spend this turn
 var _camp := false  # C: make camp if the move lands on a campsite
 var _restock := "cards"  # C again, under restock rules: what the camp restocks
+var _trade := "cards"  # T at camp under the night rule: what the points become
 var _cam := Camera2D.new()
 var _cam_seat := -1  # the boat the camera is on or moving to
 var _zoom := SmoothZoom.new()  # the player's zoom; hops come back to its goal
@@ -186,6 +189,8 @@ func _advance(delta: float) -> void:
 		return  # the camera is still on its way
 	if i >= _humans and _bot == null:
 		return  # the bot is still being built
+	if i >= _humans and _all_camped():
+		_wait = 0.0  # a round everyone sleeps through goes quickly
 	_wait -= delta
 	if _wait > 0.0:
 		return
@@ -232,7 +237,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_cam.zoom = Vector2.ONE * _zoom.value
 		elif _heading >= 0:
 			if _legal:
-				_play(human_turn(_game, _heading, _spend, _raise, _camp, _restock)[0])
+				var t: RefCounted = human_turn(_game, _heading, _spend, _raise, _camp, _restock)[0]
+				if _camped_at_night():
+					t.leave = true  # a click at camp breaks camp and sails on
+					t.restock = _trade
+				_play(t)
 		else:
 			_dragging = true
 	elif _hop_u >= 1.0 and _zoom.feed(event):
@@ -253,7 +262,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				if not _camp:
 					_camp = true
 					_restock = "cards"
-				elif _game.cfg.restock and _restock == "cards":
+				elif (_game.cfg.restock or _game.night_on()) and _restock == "cards":
 					_restock = "spinnaker"
 				else:
 					_camp = false
@@ -261,11 +270,30 @@ func _unhandled_input(event: InputEvent) -> void:
 				_spend = mini(_spend + 1, cards)
 			KEY_MINUS, KEY_KP_SUBTRACT:
 				_spend = maxi(_spend - 1, 0)
+			KEY_T:
+				_trade = "spinnaker" if _trade == "cards" else "cards"
 			KEY_ENTER, KEY_KP_ENTER:
-				if _game.legal_headings(_game.current, (_game.wind + _spend) % 8).is_empty():
+				if _camped_at_night():
+					var stay := Game.Turn.new()
+					stay.restock = _trade  # the trade to make at daybreak
+					_play(stay)
+				elif _game.legal_headings(_game.current, (_game.wind + _spend) % 8).is_empty():
 					var t := Game.Turn.new()
 					t.wind_cards = _spend
 					_play(t)  # no heading in this wind: spend the cards and pass
+
+
+## True if the boat to move is camped and it is night (stay or leave).
+func _camped_at_night() -> bool:
+	return _game.night_on() and _game.is_night() and _game.players[_game.current].site >= 0
+
+
+## True if every boat still racing is camped.
+func _all_camped() -> bool:
+	for p: RefCounted in _game.players:
+		if p.place == 0 and p.site < 0:
+			return false
+	return true
 
 
 ## True if the current player has a legal heading in some wind their wind
@@ -307,6 +335,8 @@ static func human_turn(g: RefCounted, heading: int, spend: int, raise: bool, cam
 	t.spinnaker = raise and Rules.off_wind(heading, w) >= 3 and p.spinnakers > 0 and not p.spinnaker_up and p.energy > 0
 	var path: Array[Vector2i] = g.move_path(i, heading, w, t.spinnaker, camp)
 	t.camp = camp and not path.is_empty() and g.can_camp(i, g.site_at(path[-1]))
+	if g.night_on() and not g.is_night() and g.rounds_to_dark() > g.cfg.dusk:
+		t.camp = false  # night rule: camping only at dusk or at night
 	t.restock = restock
 	return [t, path]
 
@@ -487,6 +517,11 @@ func _fill_hud() -> void:
 func _choices() -> String:
 	var p: RefCounted = _game.players[_game.current]
 	var out := PackedStringArray()
+	if _camped_at_night():
+		out.append("CAMPED, %d of %d points" % [p.points, _game.cfg.camp_max])
+		out.append("[T] trade for %s" % ("a spinnaker (2 pts)" if _trade == "spinnaker" else "wind cards"))
+		out.append("[Enter] stay   or aim and click to break camp and sail on, reefed")
+		return "   ".join(out)
 	if p.spinnaker_up:
 		out.append("spinnaker flying")
 	elif p.spinnakers > 0:
@@ -497,7 +532,7 @@ func _choices() -> String:
 	if _heading >= 0 and _legal:
 		var tp: Array = human_turn(_game, _heading, _spend, _raise, true)
 		if tp[0].camp:
-			var what := ("CAMP for a spinnaker" if _restock == "spinnaker" else "CAMP for wind cards") if _game.cfg.restock else "CAMP"
+			var what := ("CAMP for a spinnaker" if _restock == "spinnaker" else "CAMP for wind cards") if _game.cfg.restock else ("CAMP (points for %s)" % ("a spinnaker" if _restock == "spinnaker" else "wind cards") if _game.night_on() else "CAMP")
 			out.append("[C] campsite here: %s" % (what if _camp else "sail on"))
 	return "   ".join(out)
 
