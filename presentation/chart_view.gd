@@ -174,8 +174,8 @@ func _draw_course(s: float) -> void:
 		_dashed(to_px(g[0]), to_px(g[0] + u * t), Color(c, 0.5), 3.0)
 		if board.first_gate(l):
 			continue  # each ray greys as it is crossed; the mark once both are
-		draw_circle(to_px(Vector2(m)), 4, c)
-		draw_string(ThemeDB.fallback_font, to_px(Vector2(m)) + Vector2(6, -6), char(65 + letter), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, c)
+		draw_circle(to_px(Vector2(m)), 5, c)  # a quarter bigger, as the close view's buoys (section 39, C3)
+		draw_string(ThemeDB.fallback_font, to_px(Vector2(m)) + Vector2(7, -7), char(65 + letter), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, c)
 		letter += 1
 	_draw_line_squares(s)
 

@@ -152,3 +152,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --hand=5,2` (or `--hand=1,0`).
 - **Calls made alone:** dropped the card frame (a puff inside an 8 px card was unreadable); only the front puff shows its gust lines (the others' are under it).
 - **Judge:** whether it reads as wind rather than a cloud; five overlapping puffs are countable but busy, so say if you prefer them spaced apart or a single puff with the number.
+
+## Second run (section 39), C3: Sailors' Luck and buoys bigger
+- **What:** close view: the Sailors' Luck medallion is a quarter bigger (radius 7.5 to 9.5) and the white anchor inside it half as big again (thicker strokes), so the anchor fills more of the disc; the mark buoys (can, stripe, the arrow round it) are drawn 25% bigger (`BoardView.BUOY_SCALE`), their letter 13 to 15 pt (kept unscaled so it stays crisp). Chart: mark dots 4 to 5 px, letters 12 to 15 pt, to match.
+- **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --game=1` (anchors near the start; pan up-right to mark A); `--chart` (or Tab) for the chart.
+- **Calls made alone:** the chart still shows no Sailors' Luck anchors (it never has); I left it so, as adding them is a new feature rather than a size change. Say if the chart should show them (a small gold dot would do).
+- **Judge:** the sizes (the medallion is now a little taller than a block row); whether the buoy should grow more than 25%.

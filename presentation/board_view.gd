@@ -26,6 +26,7 @@ const SHADOW := Color(0.02, 0.08, 0.16, 0.3)  # a boat's wind shadow
 const BUOY_RED := Color("c83c32")
 const LINE_GREEN := Color("3ec45a")  # the start and finish square (context section 31)
 const BUOY_DONE := Color(0.55, 0.55, 0.55)  # a mark the boat to move has rounded
+const BUOY_SCALE := 1.25  # marks drawn a quarter bigger than first built, to stand out (section 39, C3)
 ## runway lights: seconds for the pulse to pass one tile, its glow, and the
 ## rest after it reaches the landing block
 const PULSE_STEP := 0.08
@@ -574,20 +575,21 @@ static func draw_tent(ci: CanvasItem, c: Vector2, closed: bool) -> void:
 
 
 ## A Sailors' Luck marker centred at c: a navy medallion with a gold rim and
-## a white anchor (shank, ring, stock and curved arms).
+## a white anchor (shank, ring, stock and curved arms). Sized up in section
+## 39 (C3) to stand out: the medallion by a quarter, the anchor by half.
 static func draw_luck(ci: CanvasItem, c: Vector2) -> void:
 	var ink := Color("1d1a26")
 	var gold := Color("e8c060")
-	ci.draw_circle(c, 7.5, ink)
-	ci.draw_circle(c, 6.5, gold)
-	ci.draw_circle(c, 5.2, Color("24406e"))
+	ci.draw_circle(c, 9.5, ink)
+	ci.draw_circle(c, 8.3, gold)
+	ci.draw_circle(c, 6.8, Color("24406e"))
 	var w := Color.WHITE
-	ci.draw_arc(c + Vector2(0, -3.6), 1.1, 0, TAU, 8, w, 1.0)
-	ci.draw_line(c + Vector2(0, -2.5), c + Vector2(0, 3.6), w, 1.2)
-	ci.draw_line(c + Vector2(-2.2, -1.4), c + Vector2(2.2, -1.4), w, 1.0)
-	ci.draw_arc(c + Vector2(0, 0.6), 3.2, PI * 0.15, PI * 0.85, 8, w, 1.2)
-	ci.draw_line(c + Vector2(-3.0, 1.6), c + Vector2(-3.6, 0.6), w, 1.0)
-	ci.draw_line(c + Vector2(3.0, 1.6), c + Vector2(3.6, 0.6), w, 1.0)
+	ci.draw_arc(c + Vector2(0, -5.2), 1.5, 0, TAU, 10, w, 1.4)
+	ci.draw_line(c + Vector2(0, -3.7), c + Vector2(0, 5.2), w, 1.8)
+	ci.draw_line(c + Vector2(-3.2, -2.2), c + Vector2(3.2, -2.2), w, 1.5)
+	ci.draw_arc(c + Vector2(0, 0.8), 4.6, PI * 0.15, PI * 0.85, 10, w, 1.8)
+	ci.draw_line(c + Vector2(-4.3, 2.3), c + Vector2(-5.2, 0.8), w, 1.5)
+	ci.draw_line(c + Vector2(4.3, 2.3), c + Vector2(5.2, 0.8), w, 1.5)
 
 
 ## Grid, route areas, campsites, anchors and the move preview, on the overlay
@@ -674,15 +676,17 @@ static func pulse_at(t: float, k: int) -> float:
 ## Its letter (A, B, C: the order to sail the marks) stands beside it. A
 ## mark already rounded (`done`) drops its arrow and greys its letter.
 func _buoy(o: Node2D, c: Vector2, colour: Color, to_port: bool, letter: String, done := false) -> void:
-	o.draw_set_transform(c)
+	o.draw_set_transform(c, 0.0, Vector2.ONE * BUOY_SCALE)
 	o.draw_circle(Vector2(0, 1), 8, Color(0, 0, 0, 0.25))
 	o.draw_rect(Rect2(-5, -16, 10, 17), Color.BLACK)
 	o.draw_rect(Rect2(-4, -15, 8, 15), colour)
 	o.draw_rect(Rect2(-4, -10, 8, 3), Color.WHITE)
 	var font := ThemeDB.fallback_font
+	var at := Vector2(8 * BUOY_SCALE, -2)  # the letter, unscaled so it stays crisp
 	if done:
-		o.draw_string_outline(font, Vector2(8, -2), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0, 0, 0, 0.5))
-		o.draw_string(font, Vector2(8, -2), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, BUOY_DONE)
+		o.draw_set_transform(c)
+		o.draw_string_outline(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0, 0, 0, 0.5))
+		o.draw_string(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, BUOY_DONE)
 		o.draw_set_transform(Vector2.ZERO)
 		return
 	# the arrow: three quarters of a flat ellipse, its head at the open end
@@ -699,8 +703,9 @@ func _buoy(o: Node2D, c: Vector2, colour: Color, to_port: bool, letter: String, 
 	var head := PackedVector2Array([tip + back * 4.0, tip - back * 2.0 + back.orthogonal() * 3.0, tip - back * 2.0 - back.orthogonal() * 3.0])
 	o.draw_colored_polygon(head, Color.WHITE)
 	o.draw_polyline(head + PackedVector2Array([head[0]]), Color.BLACK, 1.0)
-	o.draw_string_outline(font, Vector2(8, -2), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
-	o.draw_string(font, Vector2(8, -2), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+	o.draw_set_transform(c)
+	o.draw_string_outline(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color.BLACK)
+	o.draw_string(font, at, letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 	o.draw_set_transform(Vector2.ZERO)
 
 
