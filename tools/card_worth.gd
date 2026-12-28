@@ -14,7 +14,7 @@ extends SceneTree
 
 const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
-const Solver := preload("res://core/solver.gd")
+const Bots := preload("res://core/bots.gd")
 
 
 func _initialize() -> void:
@@ -41,7 +41,7 @@ func _initialize() -> void:
 	var deck: Dictionary = setup.rules.deck
 	setup.rules.deck = {}
 	var board: RefCounted = setup.board()
-	var bot: RefCounted = Solver.new(board, setup.rules, 1)
+	var bot: RefCounted = Bots.make(board, setup.rules, 1)
 	print("%s, %d games, card handed over at round %d" % [setup.describe(), games, give_round])
 	var base: Array = []  # per game: [finish round, place] of the receiving seat
 	for g_idx in games:

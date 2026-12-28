@@ -8,7 +8,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(GODOTCPP_TARGET template_release CACHE STRING "" FORCE)
 add_subdirectory(godot-cpp)
 
-add_library(yacht_native SHARED src/solver_core.cpp src/register_types.cpp)
+add_library(yacht_native SHARED src/solver_core.cpp src/night_core.cpp src/register_types.cpp)
 target_link_libraries(yacht_native PRIVATE godot::cpp)
 # no fused multiply-add: round as GDScript does, so values match it exactly
 target_compile_options(yacht_native PRIVATE -ffp-contract=off)

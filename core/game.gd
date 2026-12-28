@@ -286,6 +286,8 @@ func play(t: Turn) -> String:
 		else:
 			_log(i, "spends another night at camp")
 	elif night_on() and p.site >= 0 and not (is_night() and t.leave):
+		if is_night() and (t.restock == "cards" or t.restock == "spinnaker"):
+			p.trade = t.restock  # the trade to make at daybreak
 		_log(i, "stays at camp" if is_night() else "waits at camp for dark")
 	elif night_on() and p.rest > 0 and is_night():
 		p.rest -= 1

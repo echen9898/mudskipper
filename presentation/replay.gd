@@ -16,6 +16,7 @@ const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
 const Bot := preload("res://core/bot.gd")
 const Solver := preload("res://core/solver.gd")
+const Bots := preload("res://core/bots.gd")
 const Rules := preload("res://core/rules.gd")
 
 const BLOCK := BoardView.BLOCK
@@ -90,7 +91,7 @@ func _ready() -> void:
 ## keeps the state after every turn.
 func _simulate(setup: RefCounted, game_no: int, players: int) -> void:
 	# the bot tools/rollout.gd picks by default, so game K replays the same
-	var bot: RefCounted = Solver.new(_board, setup.rules, 1) if Solver.fits(setup.rules) else Bot.new(_board, setup.rules, 1)
+	var bot: RefCounted = Bots.make(_board, setup.rules, 1)
 	bot.spite = _spite
 	setup.rules.seed_value = game_no
 	bot.rng.seed = game_no

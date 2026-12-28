@@ -20,6 +20,7 @@ const Voyage := preload("res://core/voyage.gd")
 const Game := preload("res://core/game.gd")
 const Bot := preload("res://core/bot.gd")
 const Solver := preload("res://core/solver.gd")
+const Bots := preload("res://core/bots.gd")
 const Rules := preload("res://core/rules.gd")
 
 
@@ -61,7 +62,7 @@ func _initialize() -> void:
 		fixed.append(Voyage.fewest_turns(board, w))
 	print("map seed %d: %d campsites, %d anchors, fewest turns by fixed wind N..NW %s" % [board.get_meta("seed"), board.campsites.size(), board.anchors.size(), fixed])
 	if bot_kind == "":
-		bot_kind = "solver" if Solver.fits(setup.rules) else "fields"
+		bot_kind = Bots.kind(setup.rules)
 	if seat_kinds.is_empty():
 		for k in n_players:
 			seat_kinds.append(bot_kind)
@@ -70,9 +71,9 @@ func _initialize() -> void:
 	var kinds := {}
 	for kind in seat_kinds:
 		if not kinds.has(kind):
-			kinds[kind] = Solver.new(board, setup.rules, 1) if kind == "solver" else Bot.new(board, setup.rules, 1)
+			kinds[kind] = Bots.make(board, setup.rules, 1) if kind == Bots.kind(setup.rules) else (Solver.new(board, setup.rules, 1) if kind == "solver" else Bot.new(board, setup.rules, 1))
 			kinds[kind].spite = spite
-			print("bot: %s%s" % [kind, " (solved in %.1f s)" % (kinds[kind].solve_ms / 1000.0) if kind == "solver" else ""])
+			print("bot: %s%s" % [kind, " (solved in %.1f s)" % (kinds[kind].solve_ms / 1000.0) if kind != "fields" else ""])
 	var seat_bots: Array[RefCounted] = []
 	for kind in seat_kinds:
 		seat_bots.append(kinds[kind])

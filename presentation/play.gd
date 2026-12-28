@@ -23,6 +23,7 @@ const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
 const Bot := preload("res://core/bot.gd")
 const Solver := preload("res://core/solver.gd")
+const Bots := preload("res://core/bots.gd")
 const Rules := preload("res://core/rules.gd")
 const SmoothZoom := preload("res://presentation/smooth_zoom.gd")
 const SeaFrame := preload("res://presentation/sea_frame.gd")
@@ -103,7 +104,7 @@ func _ready() -> void:
 	# the board should draw meanwhile (it only reads the board)
 	var board: RefCounted = _board
 	var make_bot := func() -> RefCounted:
-		var bot: RefCounted = Solver.new(board, setup.rules, 1) if Solver.fits(setup.rules) else Bot.new(board, setup.rules, 1)
+		var bot: RefCounted = Bots.make(board, setup.rules, 1)
 		bot.rng.seed = game_no
 		return bot
 	_bot_thread.start(make_bot)

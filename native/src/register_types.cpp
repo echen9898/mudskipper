@@ -1,3 +1,4 @@
+#include "night_core.h"
 #include "solver_core.h"
 
 #include <gdextension_interface.h>
@@ -10,6 +11,7 @@ using namespace godot;
 static void initialize(ModuleInitializationLevel level) {
 	if (level == MODULE_INITIALIZATION_LEVEL_SCENE) {
 		GDREGISTER_CLASS(SolverCore);
+		GDREGISTER_CLASS(NightCore);
 	}
 }
 

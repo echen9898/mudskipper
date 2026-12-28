@@ -21,3 +21,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **What:** `--setup=v4` = v3 plus day 6 / night 6 rounds, reefed night moves (1 block, then a rest turn), camping only at night or in the last 2 day rounds (dusk, waiting for dark), 1 point per night round at camp up to 3, traded at leaving or dawn (1 = wind card, 2 = spinnaker), at most 5 wind cards, first player rotating each day. Details in context section 35, "Built (night run, item 2)".
 - **Calls made alone:** dusk camping (the last 2 day rounds): without it a boat can only camp by landing on a site during the night itself, since boats can't stop in daylight; points come only from night rounds, so camping early costs ground. Nights at sea are counted as nights in which a boat never camped.
 - **Judge:** later, in play (needs items 3 and 14).
+
+## Item 3: the night solver (section 35, step 3)
+- **What:** bots that play the night rule exactly (expected turns over the day/night cycle, camp points, stay/leave, the daybreak trade). GDScript reference plus a C++ kernel that matches it bit for bit. Standard_1 solves in about 9 s.
+- **See it:** `godot --headless --path . -s tools/rollout.gd -- --setup=v4 --games=100`.
+- **Found:** boats camp about once a race and spend about 2 of 3 nights at sea: camping still doesn't pay enough, or sites are too far off the route. Items 4 and 5 look at that.
+- **Judge:** nothing yet to see in play.

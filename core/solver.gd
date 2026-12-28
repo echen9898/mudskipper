@@ -65,10 +65,17 @@ var _core: Object  # SolverCore, or null: the GDScript kernel solves
 
 
 func _init(board: RefCounted, rules: RefCounted, seed_value: int) -> void:
-	assert(fits(rules), "the solver needs energy, nightfall and upgrades off, and a shift chance instead of the track")
 	_board = board
 	_cfg = rules
 	rng.seed = seed_value
+	_build()
+
+
+## Sizes, tables and values (core/night_solver.gd builds its own).
+func _build() -> void:
+	var board := _board
+	var rules := _cfg
+	assert(fits(rules), "the solver needs energy, nightfall and upgrades off, and a shift chance instead of the track")
 	_nb = board.width * board.height
 	_nl = board.legs.size()
 	_nc = rules.wind_cards + 1
@@ -97,7 +104,7 @@ func _init(board: RefCounted, rules: RefCounted, seed_value: int) -> void:
 
 ## True if rules are ones the solver models (rules v3 and its variants).
 static func fits(rules: RefCounted) -> bool:
-	return rules.energy_cost.max() == 0 and rules.night_every == 0 and rules.upgrades == 0 and rules.shift_track == 0
+	return rules.energy_cost.max() == 0 and rules.night_every == 0 and rules.upgrades == 0 and rules.shift_track == 0 and (rules.day_rounds == 0 or rules.night_rounds == 0)
 
 
 ## Move tables, campsites and predecessors.
