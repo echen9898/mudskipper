@@ -146,3 +146,9 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 - **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --hand=5,3` (try `--hand=0,0` and `--hand=2,1`).
 - **Calls made alone:** side view rather than a front-on "parachute" spinnaker (front-on read as a hot-air balloon at this size); stripes for the classic spinnaker look; the flown one shown in the stack (before, the stack skipped it, so a boat flying its last spinnaker showed nothing).
 - **Judge:** whether it reads as a sail at a glance; the fan spacing; the colours.
+
+## Second run (section 39), C2: wind cards as puffs of wind
+- **What:** each wind card in the cards HUD is now a little puff of wind: a pale blue three-bump cloud with a dark rim and a white highlight, and two white gust lines (one curled) trailing off its left side. Fanned like the sails (front puff on the left, the rest peeking out 8 px each); past 6 cards the row squeezes so it never runs into the sails. With none, a faint outline puff holds the place. The old blue mini cards are gone.
+- **See it:** `godot --path . res://presentation/play.tscn -- --players=4 --humans=1 --hand=5,2` (or `--hand=1,0`).
+- **Calls made alone:** dropped the card frame (a puff inside an 8 px card was unreadable); only the front puff shows its gust lines (the others' are under it).
+- **Judge:** whether it reads as wind rather than a cloud; five overlapping puffs are countable but busy, so say if you prefer them spaced apart or a single puff with the number.

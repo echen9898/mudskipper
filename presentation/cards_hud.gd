@@ -73,12 +73,18 @@ func _panel(j: int, at: Vector2, raised: bool) -> void:
 	draw_string(font, at + Vector2(22, 15), who, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, PAPER)
 	var status := _status(p)
 	_right(at + Vector2(PANEL_W - 6, 15), status, 11, SAIL if p.place == 0 else Color("9fe0a0"))
-	# wind cards: small blue cards with a curved arrow
+	# wind cards: little puffs of wind, one per card, fanned like the sails
+	# (front on the left, drawn last); the row squeezes past 6 so a bigger
+	# hand stays clear of the sails
 	var x := at.x + 22.0
 	var y := at.y + 22.0
-	for k in p.wind_cards:
-		_mini_card(Vector2(x + k * 9.0, y), WIND, true)
-	draw_string(font, Vector2(x + maxi(p.wind_cards, 1) * 9.0 + 6, y + 12), "%d wind" % p.wind_cards, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, PAPER)
+	var n: int = p.wind_cards
+	var step := minf(8.0, 40.0 / maxf(n - 1, 1))
+	for k in range(n - 1, -1, -1):
+		_puff(Vector2(x + k * step, y + 1), false)
+	if n == 0:
+		_puff(Vector2(x, y + 1), true)
+	draw_string(font, Vector2(x + maxf(n - 1, 0) * step + 23, y + 12), "%d wind" % n, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, PAPER)
 	# spinnakers: striped balloon sails, stacked one per spinnaker held (the
 	# back ones peek out to the right); a flying one stands in front, outlined
 	var sx := at.x + 116.0
@@ -132,13 +138,25 @@ func _status(p: RefCounted) -> String:
 	return ""
 
 
-## A small playing card, face up, at its top-left corner.
-func _mini_card(at: Vector2, colour: Color, arrow: bool) -> void:
-	var r := Rect2(at, Vector2(8, 13))
-	draw_rect(r.grow(1), EDGE)
-	draw_rect(r, colour)
-	if arrow:
-		draw_arc(at + Vector2(4, 7), 2.5, -PI * 0.9, PI * 0.4, 6, INK, 1.0)
+## A little puff of wind at its top-left corner (about 20 x 12 px): a
+## pale blue cloud of three bumps with a white highlight, two white gust
+## lines trailing from its left. `empty` draws a faint outline only (no cards).
+func _puff(at: Vector2, empty: bool) -> void:
+	var bumps: Array[Vector3] = [Vector3(9, 7, 3.2), Vector3(13, 4.5, 4.2), Vector3(17, 7, 3.2)]  # x, y, radius
+	if empty:
+		for b in bumps:
+			draw_arc(at + Vector2(b.x, b.y), b.z, 0, TAU, 12, Color(PAPER, 0.3), 1.0)
+		return
+	for b in bumps:  # dark rim first, so the fills overlap into one outlined shape
+		draw_circle(at + Vector2(b.x, b.y), b.z + 1.0, EDGE)
+	draw_rect(Rect2(at + Vector2(8, 7), Vector2(10, 4.2)), EDGE)
+	for b in bumps:
+		draw_circle(at + Vector2(b.x, b.y), b.z, WIND)
+	draw_rect(Rect2(at + Vector2(9, 7), Vector2(8, 3.2)), WIND)
+	draw_circle(at + Vector2(12, 3.5), 1.6, Color(1, 1, 1, 0.8))
+	for g in [Vector3(0, 5, 6), Vector3(2, 9, 5)]:  # gusts: x, y, length
+		draw_line(at + Vector2(g.x, g.y), at + Vector2(g.x + g.z, g.y), Color.WHITE, 1.5)
+	draw_arc(at + Vector2(0, 3.5), 1.5, PI * 0.5, PI * 1.5, 6, Color.WHITE, 1.2)
 
 
 ## A little spinnaker at its top-left corner (about 12 x 17 px): a mast and
