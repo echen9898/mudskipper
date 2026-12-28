@@ -27,6 +27,7 @@ const Launch := preload("res://presentation/launch.gd")
 const PixelButton := preload("res://presentation/ui/pixel_button.gd")
 const NightLights := preload("res://presentation/night_lights.gd")
 const Clouds := preload("res://presentation/clouds.gd")
+const Wakes := preload("res://presentation/wakes.gd")
 const ChartView := preload("res://presentation/chart_view.gd")
 const Setup := preload("res://core/setup.gd")
 const Game := preload("res://core/game.gd")
@@ -56,6 +57,7 @@ var _humans := 1
 var _view := BoardView.new()
 var _chart := ChartView.new()
 var _hud := Label.new()
+var _wakes := Wakes.new()  # foam under gliding boats
 var _clouds := Clouds.new()  # drifting with the wind
 var _lamps := NightLights.new()  # lanterns, campfires, anchor lights
 var _light := CanvasModulate.new()  # dusk and night over the board (Daylight)
@@ -150,6 +152,7 @@ func _ready() -> void:
 	if why != "":
 		_hud.text = why
 		return
+	_view.get("_baked").overlay.add_child(_wakes)  # above the water, under land and boats
 	_frame.board_px = Vector2(_board.width, _board.height) * BLOCK
 	add_child(_frame)
 	# the camera stays inside the border (section 28)
@@ -444,6 +447,8 @@ func _show() -> void:
 		var rest: Array = _view.rest_for(p.leg, p.pos, _start[j], p.site, _t >= 1.0 or _from[j] == p.pos)
 		var fin: Array = _view.finish_glide(g.players, j, _from[j], _t)
 		var at := _view.place_boat(j, Vector2(_from[j]), Vector2(p.pos), _t, shown, w, p.spinnaker_up, _blanketer(j) >= 0, rest[0], rest[1]) if fin.is_empty() else _view.place_boat(j, fin[0], fin[1], fin[2], true, w, p.spinnaker_up, false, fin[3], fin[4])
+		var moved: Vector2i = p.pos - _from[j]
+		_wakes.track(j, at, maxi(absi(moved.x), absi(moved.y)))
 		var lamp: Array = NightLights.lamp_for(_view, _board, at, rest, p.site, p.place == 0)
 		_lamps.set_light(j, lamp[1], lamp[0])
 		if j == who:

@@ -94,3 +94,7 @@ One entry per item built: what it is, how to see it, what to judge, and any call
 ## Item 18: clouds
 - **What:** `presentation/clouds.gd`: 6 soft clouds (clusters of translucent circles, a faint shadow on the sea) drifting with the wind, easing round when it shifts, wrapping round the map; seeded per game. In play (follows the game's wind) and on the home page (from the west).
 - **Judge:** they are smooth, not pixel-snapped: say if you want them dithered/pixelated to match the art, fewer, slower, or more opaque.
+
+## Item 23: wakes
+- **What:** `presentation/wakes.gd`: foam specks on the overlay (above the water, under land and boats), snapped to the 2 px grid, laid as a boat glides: a 1-block move (a beat) only throws bow spray; 2 to 3 blocks a short V; 4 or more (spinnaker) a long V with a centre trail; specks spread and fade over about 2 s. In play.
+- **Not checked by eye:** the frame checks stop before a boat glides, so I haven't watched it move. Play a few turns and judge strength, length and colour. Not added: the bobbing/pitching of the boat itself, and a faint ripple at rest (section 33).
