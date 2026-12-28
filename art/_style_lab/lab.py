@@ -319,7 +319,7 @@ def sample(f: Field, a: np.ndarray, px: np.ndarray, py: np.ndarray) -> np.ndarra
 	return a[j, i]
 
 
-def water_data(f: Field, h: np.ndarray, cam, light: np.ndarray, size: tuple[int, int], force: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def water_data(f: Field, h: np.ndarray, cam, light: np.ndarray, size: tuple[int, int], force: np.ndarray | None = None, beach: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 	'''Per screen pixel of the water plane: what the water colour depends on.
 
 	Args:
@@ -329,6 +329,9 @@ def water_data(f: Field, h: np.ndarray, cam, light: np.ndarray, size: tuple[int,
 		light: Unit vector towards the light.
 		size: Image (width, height) in pixels.
 		force: Optional forced beach weight, as for vary_shore().
+		beach: Optional beach weight per field point, instead of
+			shore_kind()'s (for a field turned to another facing, whose
+			noise must not be drawn again in the new frame).
 
 	Returns:
 		(metres out from the coast, island shadow, beach weight 0..1), each
@@ -347,7 +350,7 @@ def water_data(f: Field, h: np.ndarray, cam, light: np.ndarray, size: tuple[int,
 	for t in np.arange(0.4, 8, 0.4):
 		hh = sample(f, h, px + lx / horiz * t, py + ly / horiz * t)
 		shade |= hh > t * light[2] / horiz
-	wb, _ = shore_kind(f)
+	wb = shore_kind(f)[0] if beach is None else beach
 	wb = wb if force is None else np.maximum(wb, force)
 	return d, shade, sample(f, wb, px, py)
 
